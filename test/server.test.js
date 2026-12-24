@@ -140,3 +140,7 @@ test('후보 역: 고른 역에서만 찾고, 없는 역은 버리고, 다시 �
   await go({ why: ['menu'] }); assert.deepEqual(qs[1].places.map(p => p.n).sort(), two.map(cut).sort()); await go({ spots: ['없는역'] }); assert.equal(qs[2].places.length, v.places.length);
   const y = setup(), d = await room(y, 2); for (let i = 1; i <= 2; i++) await y.call(i, 'POST', `rooms/${d}/me`, { d: { 9: 'ok' }, loc: i === 1 ? '혜화' : '사당' }); const p = (await y.call(1, 'GET', 'rooms/' + d)).places.at(-1).n, w = await y.call(1, 'POST', `rooms/${d}/three`, { day: 9, spots: [p] }); assert.equal(w.st, 200, w.error); assert.ok(w.foods.every(f => f.place === p));
 });
+test('AI가 이름 뒤에 붙인 주소는 떼고, 같은 집으로 알아봄', async () => {
+  const { checkItems } = await import('../lib/ai.js'), q = { count: 2, cond: [], budget: 0, places: [{ n: '종로3가' }], menus: ['설렁탕'], skip: [] }, it = name => ({ place: '종로3가', name, menu_kind: '설렁탕', checks: [{ what: '가격', result: '맞음', found: '1만 4천 원', url: 'https://a.example.com/1' }] }), go = (n, o) => checkItems({ items: n.map(it) }, new Map([['https://a.example.com/1', 't']]), { ...q, ...o }).items.map(x => x.name);
+  assert.deepEqual(go(['이문설농탕 (종로구 견지동, 종각역 인근)', '이문설농탕', '하나로 종로점']), ['이문설농탕', '하나로 종로점']); assert.deepEqual(go(['(주소만)']), []); assert.deepEqual(go(['이문설농탕 (견지동)'], { skip: ['이문설농탕'] }), []);
+});
