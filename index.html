@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<title>약속 메뉴 합의기</title>
+<meta name="description" content="링크 하나로 다 같이 되는 날, 모두 먹을 수 있는 메뉴, 공평한 만남 장소를 정하는 웹앱">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffd43b">
+<meta property="og:title" content="약속 메뉴 합의기"><meta property="og:description" content="각자 체크만 하면 되는 날, 메뉴, 만날 곳이 나와요.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<link rel="stylesheet" href="style.css">
+</head><body><main>
+<noscript><p class="card">이 앱은 자바스크립트를 켜야 쓸 수 있어요.</p></noscript>
+<section id="home" class="app" hidden><div class="stage" id="hero"><h1>약속 메뉴 합의기</h1><p class="lead">링크를 보내고 각자 체크만 하세요. 다 모이면 탕! 하고 날짜, 만날 곳, 메뉴가 나와요.</p><svg id="homeTable" role="img"></svg></div><div class="sheet" id="homeSheet"></div></section>
+<section id="join" class="app" hidden><div class="stage"><svg id="joinTable" role="img"></svg></div><div class="sheet" id="joinSheet"></div></section>
+<section id="room" class="app" hidden>
+<div class="stage" id="stage"><div class="top"><button data-a="home" aria-label="처음으로">‹</button><h1 class="grow" id="rTitle"></h1><button data-a="menu">방 관리</button></div><div id="ticket"></div><svg id="roomTable" role="img"></svg><div id="status" aria-live="polite"></div></div>
+<div><nav aria-label="단계"><button data-v="date">날짜</button><button data-v="food">음식</button><button data-v="loc">출발역</button><button data-v="vote">정하기</button><button data-v="eat">식당</button></nav>
+<div class="sheet"><p id="save" role="status"></p><div id="tab"></div><footer>AI 도움으로 제작 · 개강함 · <a href="about.html">만든 방법과 한계</a></footer></div></div>
+</section>
+</main><dialog id="dlg" aria-label="방 관리"><div id="dlgIn"></div></dialog><div id="toast" role="status" hidden></div>
+<script src="local-api.js"></script>
+<script type="module" src="app.js"></script></body></html>
