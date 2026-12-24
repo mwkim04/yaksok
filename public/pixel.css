@@ -1,6 +1,8 @@
 /* 픽셀 컨셉. style.css 다음에 불러서 색, 글씨, 모서리만 덮어쓴다. */
 @font-face{font-family:Dot;src:url(fonts/dot.woff2) format("woff2");font-display:swap}
 :root{--bg:light-dark(#e4e0d4,#1e1f1b);--ink:light-dark(#2b2c27,#f3f0e2);--card:light-dark(#fbf9ee,#2b2c27);--pop:light-dark(#fbf9ee,#2b2c27);--line:light-dark(#cbc7b6,#4b4c44);--tint:light-dark(#ece9da,#383932);--sub:light-dark(#69675b,#b9b6a6);--red:var(--ink);--deep:transparent;--onred:var(--card);--ok:var(--ink);--onok:var(--card);--gold:light-dark(#2b2c27,#e5ec86);--table:#fbf9ee;--rim:#2b2c27;--lime:#e5ec86;--dark:#2b2c27}
+/* light-dark()를 모르는 브라우저(iOS 17.4 이하)에서는 밝은 색으로만 보여 준다 */
+@supports not (color:light-dark(#fff,#000)){:root{color-scheme:light;--bg:#e4e0d4;--ink:#2b2c27;--card:#fbf9ee;--pop:#fbf9ee;--line:#cbc7b6;--tint:#ece9da;--sub:#69675b;--gold:#2b2c27}.err,#save.err{color:#a8321f}}
 h1,h2,h3,.do,.opt b,.tile b,.stage svg .boom{font-family:"IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;font-weight:700;letter-spacing:-.02em}
 h2,#tab h2{font-size:25px}h3,#tab h3{font-size:20px}.err,#save.err{color:light-dark(#a8321f,#ffa08c)}
 button,input,select{border-radius:8px}
@@ -94,3 +96,4 @@ nav button::after{display:none!important}nav .ic{display:none;width:12px;height:
 #room:has(.stage.open){display:block;max-width:640px;margin:0 auto}#room .stage.open{position:static}#room .stage.open>svg{max-width:330px}
 }
 .geo{margin-top:14px;border-color:var(--ink);display:flex;align-items:center;justify-content:center}.locbox .geo{margin:4px 0 8px;min-height:40px;font-size:15px}
+.who .hb{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}

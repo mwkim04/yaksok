@@ -20,6 +20,8 @@ export function rankDays(mo, tally, count, today, n = 5) {
   for (let d = 1; d <= daysIn(mo); d++) { if (ymd(mo, d) < today) continue; const [ok, no] = tally[d] || [0, 0]; if (ok) a.push({ d, w: dow(mo, d), ok, no, none: count - ok - no, all: ok === count }); }
   return a.sort((x, y) => y.all - x.all || (y.ok - 2 * y.no) - (x.ok - 2 * x.no) || x.no - y.no || WE[y.w] - WE[x.w] || x.d - y.d).slice(0, n);
 }
+// 날짜 체크가 끝났는지: 되는 날이 하나라도 있거나, 남은 날을 전부 안 된다고 했을 때. 안 되는 날만 몇 개 찍은 사람은 아직이다
+export const dateDone = (d, mo, today) => { if (Object.values(d).includes('ok')) return true; let left = 0; for (let n = 1; n <= daysIn(mo); n++) if (ymd(mo, n) >= today) { if (d[n] !== 'no') return false; left++; } return left > 0; };
 export const allowedMenus = bad => MENU.filter(m => !m.t.some(t => bad.includes(t)));
 // likes: 사람마다 당기는 종류 목록. 되도록 여러 사람의 취향이 한 번씩 들어가게 고른다.
 // seen: 이미 보여 준 메뉴(모자라면 다시 쓴다), skip: 절대 넣지 않을 메뉴
