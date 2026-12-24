@@ -1,4 +1,4 @@
-import { ALG, DIS, LIKE, COND, BUDGET, MAX, W, daysIn, dow, ymd, dayText, seoulToday, leaders } from './shared/core.js';
+import { ALG, DIS, LIKE, COND, BUDGET, WHY, MAX, W, daysIn, dow, ymd, dayText, seoulToday, leaders } from './shared/core.js'; import { calUrl, calFile } from './shared/cal.js';
 import { makeTable, sound, calm } from './table.js';
 import { dish, dishFor } from './dish.js';
 import { pixelate, face } from './pixel.js';
@@ -33,7 +33,7 @@ function news(v) {
 }
 function heard(v) {      // 방 상태를 받을 때마다: 찾는 중이면 적어 두고, 끝났으면 한 번만 알린다
   const w = L.wait ||= {}; if (finding(v)) { if (!w[v.code]) { w[v.code] = Date.now(); keep(); } return false; }
-  if (!w[v.code]) return false; delete w[v.code]; keep(); if (v.ai.status === 'idle') return false; news(v); return true;
+  if (!w[v.code]) return false; delete w[v.code]; keep(); if (v.code === code) D.why = []; if (v.ai.status === 'idle') return false; news(v); return true;
 }
 setInterval(async () => {      // 첫 화면이나 다른 방에 있을 때
   for (const [c, at] of Object.entries(L.wait || {})) { if (c === code) continue; if (!L.rooms[c] || Date.now() - at > 9e5) { delete L.wait[c]; keep(); continue; }
@@ -154,13 +154,14 @@ ${row('날짜', dayText(R.month, p.day), clock(R.set.time))}${row('장소', esc(
 <div class="rl rm"><span>메뉴</span><p><b>${esc(p.menus.join(' / '))}</b></p><svg viewBox="-74 -74 148 148" data-dish="${esc(dn)}" aria-hidden="true"></svg></div>
 <div class="rx"><p>${f ? n + '명 중 ' + f.votes + '명이 고른 식당 · ' + esc(p.menus.join(', ')) : '식당은 아직 고르는 중이에요'}${R.sample ? ' · 예시 방' : ''}</p>${no.length ? '<p>식당에 꼭 확인: ' + esc(no.join(', ')) + '</p>' : ''}${R.planOld.length ? '<p class="warn"><b>' + esc(R.planOld.join('. ')) + '</b></p>' : ''}${links}</div>
 <div class="rb">${bars(R.code)}<p>방 코드 <b>${R.code}</b><button data-a="code">복사</button></p></div></div></div></div>
-<div class="rtail">${f ? '<button class="main wide" data-a="share">단톡방에 보내기</button>' + (R.me.host ? '<button class="link" data-a="unfinal">식당 다시 정하기</button>' : '') : (tab !== 'eat' && !wide() ? '<button class="main wide" data-v="eat">식당 고르러 가기</button>' : '') + (R.me.host ? '<button class="link" data-a="unplan">확정 풀기</button>' : '')}</div></div>` : '');
+<div class="rtail">${f ? '<button class="main wide" data-a="share">단톡방에 보내기</button><button class="wide" style="margin-top:10px" data-a="cal">' + (APPLE ? '캘린더에 넣기' : '구글 캘린더에 넣기') + '</button>' + (R.me.host ? '<button class="link" data-a="unfinal">식당 다시 정하기</button>' : '') : (tab !== 'eat' && !wide() ? '<button class="main wide" data-v="eat">식당 고르러 가기</button>' : '') + (R.me.host ? '<button class="link" data-a="unplan">확정 풀기</button>' : '')}</div></div>` : '');
   if (pop && show) print($('ticket').firstElementChild);
   const pic = $('ticket').querySelector('[data-dish]'); if (pic && !pic.innerHTML && dn) pixelate(dish(dn).h).then(h => pic.innerHTML = h);
   const left = R.members.filter(m => !(m.date && m.food && m.loc)).map(m => m.id === R.me.id ? '나' : m.n);
-  const W = wide(), invite = n < MAX && !LOCAL ? '<div class="acts"><button class="' + (n < 2 ? 'main' : 'card') + '" data-a="invite">초대 링크 보내기</button></div>' : '';
+  const late = R.members.filter(m => m.id !== R.me.id && !m.n.endsWith('(가상)') && !(m.date && m.food && m.loc)), poke = late.length && !LOCAL ? '<button data-a="poke">독촉 보내기</button>' : '';
+  const W = wide(), invite = n < MAX && !LOCAL ? '<div class="acts"><button class="' + (n < 2 ? 'main' : 'card') + '" data-a="invite">초대 링크 보내기</button>' + poke + '</div>' : poke && '<div class="acts">' + poke + '</div>';
   if (W && n > 1) return paint($('status'), show ? '' : (left.length ? '' : '<p class="do say">모두 장전 완료!</p><p class="note">' + (D.side === 'vote' ? '오른쪽에서 갈 곳을 골라 주세요.' : R.me.host ? '추천 보기를 누르면 갈 만한 곳을 골라 줘요.' : '추천 보기에서 투표해 주세요. 방장이 발사해요.') + '</p>') + invite);
-  paint($('status'), show ? '' : `<p class="do say">${n < 2 ? '친구를 불러 앉혀 주세요' : left.length ? n + '명 중 ' + (n - left.length) + '명 장전' : '모두 장전 완료!'}</p><p class="note">${n < 2 ? '링크를 받은 사람이 들어오면 접시가 놓여요.' : left.length ? '아직 체크 중: ' + esc(nameList(left)) : R.me.host ? '정하기에서 표를 보고 발사하세요.' : '정하기에서 투표해 주세요. 방장이 발사해요.'}</p><div class="acts">${n > 1 && !left.length && tab !== 'vote' ? '<button class="main" data-v="vote">정하러 가기</button>' : ''}</div>`);
+  paint($('status'), show ? '' : `<p class="do say">${n < 2 ? '친구를 불러 앉혀 주세요' : left.length ? n + '명 중 ' + (n - left.length) + '명 장전' : '모두 장전 완료!'}</p><p class="note">${n < 2 ? '링크를 받은 사람이 들어오면 접시가 놓여요.' : left.length ? '아직 체크 중: ' + esc(nameList(left)) : R.me.host ? '정하기에서 표를 보고 발사하세요.' : '정하기에서 투표해 주세요. 방장이 발사해요.'}</p><div class="acts">${n > 1 && !left.length && tab !== 'vote' ? '<button class="main" data-v="vote">정하러 가기</button>' : ''}${poke}</div>`);
 }
 const mk = v => v ? '✓' : '–';
 function drawRoom() {
@@ -207,6 +208,7 @@ function drawFind() {
   paint(e, '<div class="lines" role="group" aria-label="호선 고르기">' + [all.filter(l => l.short.length < 2), all.filter(l => l.short.length > 1)].map((g, i) => g.length ? '<div class="' + (i ? 'ws' : 'ns') + '">' + g.map(l => '<button data-a="line" data-l="' + l.label + '" data-k="ln' + l.label + '" aria-label="' + l.label + '" aria-pressed="' + (l === cur) + '">' + lb(l, true) + '</button>').join('') + '</div>' : '').join('') + '</div>' + (cur ? '<h3 class="mt">' + cur.label + '</h3>' + cur.parts.map((p, i) => (i ? '<p class="note" style="margin:14px 0 0">' + esc(p[0]) + (p.length > 1 ? ' ~ ' + esc(p.at(-1)) : '') + '</p>' : '') + '<div class="sts">' + p.map(n => one(n, cur)).join('') + '</div>').join('') : '<p class="note">호선을 누르면 역이 순서대로 나와요.</p>'));
 }
 for (const e of ['keydown', 'pointerdown']) addEventListener(e, x => { if (e === 'pointerdown' || x.key === 'Tab') document.documentElement.classList.toggle('kb', e === 'keydown'); }, true);
+const APPLE = /iPhone|iPad|Macintosh/.test(navigator.userAgent) && !/KAKAOTALK|Instagram|NAVER/i.test(navigator.userAgent);   // 앱 안의 브라우저는 파일을 못 받는다
 // ---- 컴퓨터 화면
 let mapDraw;
 function drawDesk() {
@@ -220,7 +222,7 @@ function drawDesk() {
     + sec('loc', '가까운 역', '<details class="locbox" id="wLocBox"><summary><span>' + (m.loc ? esc(stName(m.loc)) : m.done.loc ? '출발역 없이 할게요' : '역을 골라 주세요') + '</span><span class="lbs">' + ln.map(l => lb(l)).join('') + '</span></summary><input id="q" placeholder="역 이름 찾기" aria-label="역 이름 찾기" autocomplete="off" value="' + esc(D.q) + '"><div id="found"></div>' + (m.loc ? '' : '<button class="link" data-a="noloc">출발역 없이 할래요</button>') + '</details>')
     + '<button class="wide" id="wDone" data-a="alldone" data-k="alldone" ' + (done ? 'disabled' : '') + '>' + (done ? ic('check') + '체크 다 했어요' : '체크 다 했어요') + '</button>'); drawFind();
   // 오른쪽: 지금 1등 약속, 모인 사람, 만날 곳 후보. 추천 보기를 누르면 같은 자리에 추천이 나온다
-  if (side === 'eat') paint($('wR'), tEat()); else if (side === 'vote') paint($('wR'), '<button class="back" data-a="side" data-m="sum" data-k="back">‹ 돌아가기</button>' + tVote());
+  if (side === 'eat') paint($('wR'), tEat()); else if (side === 'vote') paint($('wR'), '<button class="back" data-a="side" data-m="sum" data-k="back">' + ic('prev') + '돌아가기</button>' + tVote());
   else { const T = topPicks(), d = R.days.find(x => String(x.d) === T.date), sp = D.focus && R.places.some(p => p.n === D.focus) ? D.focus : R.places[0]?.n;
     paint($('wR'), '<div class="best"><small>지금 1등 약속</small><p>' + (d ? dayText(R.month, d.d) : '<i>날짜 모으는 중</i>') + '<br>' + (T.place ? esc(stName(T.place)) + ' 근처' : '<i>출발역 모으는 중</i>') + '<br>' + (T.menu ? esc(T.menu) : '<i>같이 먹을 메뉴 없음</i>') + '</p><span class="pg"><i style="width:' + (d ? d.ok / n * 100 : 0) + '%"></i></span><small>' + (d ? n + '명 중 ' + d.ok + '명 가능' : '되는 날을 고르면 바로 계산해요') + '</small></div>'
       + '<section><h2>모인 사람</h2><ul class="ppl">' + R.members.map((x, i) => '<li><svg viewBox="-17 -17 34 34" aria-hidden="true">' + face(i, x.date && x.food && x.loc, 2) + '</svg><span>' + (x.id === m.id ? '나' : esc(nm(x))) + '</span><span class="sr">' + (x.date && x.food && x.loc ? '체크 완료' : '체크 중') + '</span></li>').join('') + '</ul></section>'
@@ -240,7 +242,7 @@ function tVote() {
   const me = R.menus.map(m => `<button class="tile" ${press('menu', m.n, open)}><span class="hd"><span class="tok"></span>${vt('menu', m.n)}</span><span><b>${esc(m.n)}</b><br><small>${m.like ? m.like + '명이 당기는 종류' : '모두 먹을 수 있어요'}</small></span></button>`).join('');
   const T = topPicks(), box = (k, name, val, sub, body) => `<details class="pickbox" id="b_${k}"><summary><small>${name}</small><b class="do">${val}</b>${sub ? '<span class="note">' + sub + '</span>' : ''}</summary>${body}</details>`, votes = (k, id) => (R.votes[k][id] ? ' · ' + R.votes[k][id] + '표' : '');
   const D1 = R.days.find(d => String(d.d) === T.date), P1 = R.places.find(p => p.n === T.place), M1 = R.menus.find(m => m.n === T.menu), all = Object.entries(T).filter(x => x[1]), done = all.length && all.every(([k, id]) => R.mine[k].includes(id));
-  return `<h2>${!open ? '확정된 약속이에요' : R.pick ? '세 곳 중에 골라요' : '갈 곳을 추천받아요'}</h2>${open ? aiPick() + '<details class="more fold" id="byHand"><summary>직접 고르기</summary>' : ''}
+  return `<h2>${!open ? '확정된 약속이에요' : R.pick ? (R.foods.filter(f => f.pick).length > 2 ? '세 곳 중에 골라요' : '추천받은 곳이에요') : '갈 곳을 추천받아요'}</h2>${open ? aiPick() + '<details class="more fold" id="byHand"><summary>직접 고르기</summary>' : ''}
 ${D1 ? box('date', '날짜', dayText(R.month, D1.d), (D1.all ? '모두 되는 날' : D1.ok + '명 가능' + (D1.no ? ', ' + D1.no + '명 안 됨' : '')) + votes('date', T.date), (n > 1 && !R.days.some(d => d.all) ? '<p class="note">모두 되는 날은 아직 없어요. 안 되는 사람이 적은 날부터 보여 줄게요.</p>' : '<p class="note">' + (R.days.some(d => d.all) ? '모두가 되는 날만 모았어요. 그중 금요일과 주말을 먼저 보여 줘요.' : '사정이 같으면 금요일과 주말을 먼저 보여 줘요.') + '</p>') + days) : '<p>아직 되는 날이 없어요.</p><button class="wide" data-v="date">날짜 체크하러 가기</button>'}
 ${P1 ? box('place', '만날 곳', esc(stName(P1.n)), '가장 먼 사람 약 ' + P1.max + '분' + votes('place', T.place), '<p class="note">점 하나가 한 사람이에요. 점이 모여 있을수록 공평하고, 빨간 점이 나예요. 급행, 막차, 걷는 시간은 뺀 예상 시간이에요.</p>' + pl) : '<p class="note">두 명 이상이 출발역을 고르면 만날 곳이 나와요. 지금은 ' + R.located + '명이 골랐어요.</p>'}
 ${M1 ? box('menu', '메뉴', esc(M1.n), (M1.like ? M1.like + '명이 당기는 종류' : '모두 먹을 수 있어요') + votes('menu', T.menu), '<div class="tiles">' + me + '</div>' + (open && R.me.host && R.menuCount > 4 ? '<button class="link" data-a="reroll" data-k="reroll" ' + (D.busy ? 'disabled' : '') + '>다른 메뉴 뽑기</button>' : '')) : '<p>모두가 먹을 수 있는 메뉴가 없어요. 각자 고르는 푸드코트는 어때요?</p>'}
@@ -261,8 +263,8 @@ function aiPick() {
 <button class="main wide mt" style="min-height:60px;font-size:19px" data-a="${live && a.left ? 'aigo' : 'three'}" data-k="go3" ${busy}>${D.busy === '/three' ? '찾는 중…' : live && a.left ? 'AI에게 3곳 추천받기' : '3곳 추천받기'}</button>${live && a.left ? (msg ? '<button class="link" data-a="three">AI 없이 3곳 추천받기</button>' : '<p class="note">이름과 출발역은 AI에게 보내지 않아요.</p>') : ''}</div>`;
   }
   const L = R.foods.filter(f => f.pick), top = leaders(L.map(f => f.id), R.votes.food), dot = f => (f.checks || []).map(c => '<span class="' + (c.r === 'ok' ? 'y' : 'q') + '">' + esc(c.what) + (c.r === 'ok' ? ic('check') : ' ?') + '</span>').join('') || (f.tags || []).map(t => '<span>' + esc(t) + '</span>').join('');
-  return `<p class="note">${dayText(R.month, k.day)}${R.set.time ? ' ' + R.set.time : ''} · ${k.by === 'ai' ? 'AI가 웹에서 조사했어요' : '정부 자료에서 골랐어요. 지도에서 한번 확인해 주세요'}</p>${L.map(f => { const v = R.votes.food[f.id] || 0, my = R.mine.food.includes(f.id); return `<article class="three"><div class="hd"><h3>${esc(f.name)}</h3>${vt('food', f.id)}</div><p>${esc(stName(f.place))} · ${esc(f.kind)}${f.price && f.src === 'ai' ? ' · ' + esc(f.price) : ''}</p>${dot(f) ? '<p class="dotr">' + dot(f) + '</p>' : ''}<div class="row"><button class="grow vb" ${press('food', f.id, true)}><span class="tok"></span>${my ? '골랐어요' : '여기 좋아요'}</button>${host && v && top.includes(f.id) ? '<button class="main" data-a="final" data-id="' + f.id + '" data-n="' + esc(f.name) + '" ' + busy + '>확정</button>' : ''}</div>
-<details class="more" id="m_${f.id}"><summary>자세히</summary>${f.reason ? '<p>' + esc(f.reason) + '</p>' : ''}${f.src === 'ai' ? proof(f) + (f.unsure ? '<p class="note">확인할 점: ' + esc(f.unsure) + '</p>' : '') : '<p class="note">' + esc([f.address, f.price && f.price + ' (2026년 9월 정부 자료)', stName(f.place) + '에서 걸어서 ' + Math.max(1, Math.round(f.m * 1.3 / 67)) + '분쯤', f.unsure].filter(Boolean).join('. ')) + '</p>'}${maps(mapq(f), false, true)}</details></article>`; }).join('')}${host ? `<button class="link" data-a="${live && a.left ? 'aigo' : 'three'}" data-k="go3" ${busy}>다른 3곳 보기${live && a.left ? ' (AI ' + a.left + '번 남음)' : ''}</button>` : '<p class="note">표를 보고 방장이 확정해요.</p>'}`;
+  return `${live && ['error', 'empty'].includes(a.status) && k.by === 'ai' ? '<p role="alert"><b>새로운 곳을 찾지 못해서 지난 추천을 그대로 보여 줘요.</b></p>' : ''}${k.why?.length ? '<p class="fixed">말한 대로 바꿨어요: ' + k.why.map(w => ({ price: '1인 ' + k.cap.toLocaleString() + '원 이하', far: '더 가까운 역', menu: '새 메뉴' })[w]).join(', ') + '</p>' : ''}<p class="note">${dayText(R.month, k.day)}${R.set.time ? ' ' + R.set.time : ''} · ${k.by === 'ai' ? 'AI가 웹에서 조사했어요' : '정부 자료에서 골랐어요. 지도에서 한번 확인해 주세요'}</p>${L.map(f => { const v = R.votes.food[f.id] || 0, my = R.mine.food.includes(f.id); return `<article class="three"><div class="hd"><h3>${esc(f.name)}</h3>${vt('food', f.id)}</div><p>${esc(stName(f.place))} · ${esc(f.kind)}${f.price && f.src === 'ai' ? ' · ' + esc(f.price) : ''}</p>${dot(f) ? '<p class="dotr">' + dot(f) + '</p>' : ''}<div class="row"><button class="grow vb" ${press('food', f.id, true)}><span class="tok"></span>${my ? '골랐어요' : '여기 좋아요'}</button>${host && v && top.includes(f.id) ? '<button class="main" data-a="final" data-id="' + f.id + '" data-n="' + esc(f.name) + '" ' + busy + '>확정</button>' : ''}</div>
+<details class="more" id="m_${f.id}"><summary>자세히</summary>${f.reason ? '<p>' + esc(f.reason) + '</p>' : ''}${f.src === 'ai' ? proof(f) + (f.unsure ? '<p class="note">확인할 점: ' + esc(f.unsure) + '</p>' : '') : '<p class="note">' + esc([f.address, f.price && f.price + ' (2026년 9월 정부 자료)', stName(f.place) + '에서 걸어서 ' + Math.max(1, Math.round(f.m * 1.3 / 67)) + '분쯤', f.unsure].filter(Boolean).join('. ')) + '</p>'}${maps(mapq(f), false, true)}</details></article>`; }).join('')}${host ? `<details class="more" id="again"><summary>마음에 드는 곳이 없어요</summary><p class="note">왜 별로인지 고르면 그걸 반영해서 다시 찾아요. 안 골라도 돼요.</p><div class="chips">${chips('why', Object.keys(WHY), D.why || [], x => WHY[x])}</div>${live && a.left && !R.set.time ? '<label for="h_time">시간</label>' + hostNow().timeSel : ''}<button class="main wide mt" data-a="${live && a.left ? 'aigo' : 'three'}" data-k="go3" ${busy}>${D.busy === '/three' ? '찾는 중…' : live && a.left ? 'AI로 다시 찾기 (' + a.left + '번 남음)' : '다른 3곳 찾기'}</button></details>` : '<p class="note">표를 보고 방장이 확정해요.</p>'}`;
 }
 // 방장이 고른 날짜, 시간, 예산. 화면에 칸이 하나만 있도록 추천 칸과 직접 고르기가 같이 쓴다
 function hostNow() {
@@ -308,6 +310,7 @@ async function copy(t, ok = '복사했어요. 단톡방에 붙여 넣으세요.'
 const send = async (text, url) => { if (navigator.share && matchMedia('(pointer:coarse)').matches) { try { await navigator.share({ text, ...(url ? { url } : {}) }); return; } catch (e) { if (e.name === 'AbortError') return; } } copy(url ? text + '\n' + url : text); };
 const link = () => location.origin + location.pathname + '#' + R.code;
 const hostVals = () => { const g = i => $(i)?.value; return $('h_day') ? { ...D.host, day: g('h_day'), place: g('h_place'), own: g('h_own'), m1: g('h_m1'), m2: g('h_m2'), time: g('h_time'), bud: +g('h_bud') } : D.host; };
+const askBody = () => { const h = hostVals() || {}; D.host = h; return { day: +(h.day || R.pick?.day || topPicks().date), time: $('h_time')?.value || h.time || R.set.time, budget: h.bud ?? R.set.budget, cond: h.cond || R.set.cond, why: R.pick ? D.why || [] : [] }; };
 const freeDays = () => { const a = []; for (let n = 1; n <= daysIn(R.month); n++) if (ymd(R.month, n) >= today) a.push(n); return a; };
 const setDays = f => { const d = {}; for (let n = 1; n <= daysIn(R.month); n++) if (ymd(R.month, n) >= today) { const v = f(n, R.me.d[n]); if (v !== undefined) d[n] = v; } edit({ d }); };
 const A = {
@@ -317,6 +320,7 @@ const A = {
   enter() { const m = D.code.trim().match(/([A-Za-z0-9]{6})(?:\.[a-f0-9]+)?$/); if (!m) { D.msg = '방 코드 6자리를 적어 주세요.'; return draw(); } openRoom(m[1]); }, open: b => openRoom(b.dataset.c),
   async join() { if (!D.nick.trim()) { D.msg = '이름을 적어 주세요.'; return draw(); } D.busy = 'join'; D.msg = ''; draw(); const t = J.t; try { enter(await api('POST', '/' + J.code + '/join', { nick: D.nick }, t), t); scrollTo(0, 0); } catch (x) { D.msg = x.message; if (x.code === 'full') J.full = true; } D.busy = ''; draw(); },
   invite: () => send((R.title ? '[' + R.title + '] ' : '') + R.month[1] + '월에 만날 날이랑 메뉴 정해요! 링크에서 체크해 주세요.', link()),
+  poke() { const l = R.members.filter(m => m.id !== R.me.id && !(m.date && m.food && m.loc)).map(m => m.n); send((R.title ? '[' + R.title + '] ' : '') + '아직 체크 안 한 사람: ' + l.join(', ') + '\n링크 열고 되는 날, 못 먹는 음식, 출발역만 체크해 주세요!', link()); },
   code: () => copy(R.code, '방 코드를 복사했어요.'),
   resume: () => copy(link() + '.' + L.rooms[code].t, '복사했어요. 나에게만 보내세요.'),
   kick(b) { if (confirm(b.dataset.n + ' 님을 내보낼까요? 체크한 내용과 표도 지워져요.')) act('', { kick: b.dataset.id }); },
@@ -328,7 +332,7 @@ const A = {
   line(b) { D.line = b.dataset.l; drawFind(); },
   yes() { for (const [k, id] of Object.entries(topPicks())) if (id && !R.mine[k].includes(id)) A.vote({ dataset: { g: k, id } }); },
   menu() { drawMenu(); $('dlg').showModal(); }, close: () => $('dlg').close(), sound() { L.snd = !L.snd; keep(); sound(L.snd); drawMenu(); },
-  chip(b) { const { g, c } = b.dataset; if (g === 'reg') { D.region = c; return draw(); } if (g === 'cond') { const h = hostVals(), l = h.cond || R.set.cond; D.host = { ...h, cond: l.includes(c) ? l.filter(x => x !== c) : [...l, c] }; return draw(); } if (g === 'loc') { if (R.me.loc === c) return edit({ loc: '' }); D.q = ''; D.line = ''; edit({ loc: c, done: 'loc' }); toast(stName(c) + '에서 출발해요.'); if (wide()) { $('wLocBox').open = false; return; } return go(R.plan ? 'eat' : 'vote'); } const l = R.me[g]; edit({ [g]: l.includes(c) ? l.filter(x => x !== c) : [...l, c] }); },
+  chip(b) { const { g, c } = b.dataset; if (g === 'reg') { D.region = c; return draw(); } if (g === 'why') { const l = D.why || []; D.why = l.includes(c) ? l.filter(x => x !== c) : [...l, c]; return draw(); } if (g === 'cond') { const h = hostVals(), l = h.cond || R.set.cond; D.host = { ...h, cond: l.includes(c) ? l.filter(x => x !== c) : [...l, c] }; return draw(); } if (g === 'loc') { if (R.me.loc === c) return edit({ loc: '' }); D.q = ''; D.line = ''; edit({ loc: c, done: 'loc' }); toast(stName(c) + '에서 출발해요.'); if (wide()) { $('wLocBox').open = false; return; } return go(R.plan ? 'eat' : 'vote'); } const l = R.me[g]; edit({ [g]: l.includes(c) ? l.filter(x => x !== c) : [...l, c] }); },
   noloc() { R.me.done.loc = true; edit({ loc: '', done: 'loc' }); if (wide()) { $('wLocBox').open = false; return; } go('vote'); },
   view(b) { D.view = b.dataset.m; draw(); }, spot(b) { D.focus = b.dataset.n; D.view = 'map'; draw(); }, side(b) { D.side = b.dataset.m; draw(); if ($('wR').getBoundingClientRect().top < 0) $('wR').scrollIntoView(); },
   alldone() {
@@ -344,11 +348,15 @@ const A = {
   unplan() { if (confirm('확정을 풀까요? 찾은 식당과 식당 투표가 지워져요.')) act('/plan', { undo: true }); },
   renav() { NV = {}; draw(); }, async pick(b) { const { m, n, d } = b.dataset; if (await act('/pick', { menu: m, name: n, address: d })) toast('투표할 식당에 올렸어요.'); },
   async find() { const had = R.foods.some(f => f.src); if (await act('/find') && !had) go('eat'); }, ai: () => act('/ai').then(() => refresh(true)),
-  aigo() { const h = hostVals() || {}; D.host = h; if (!h.time) { toast('몇 시에 만날지 골라 주세요. 그 시간에 여는지 확인해야 해요.'); $('h_time')?.focus(); return; } try { if (Notification.permission === 'default') Notification.requestPermission()?.catch?.(() => {}); } catch {} act('/ai', { day: +(h.day || topPicks().date), time: h.time, budget: h.bud, cond: h.cond || R.set.cond }).then(() => refresh(true)); },
-  three() { const h = hostVals() || {}; D.host = h; act('/three', { day: +(h.day || topPicks().date), time: h.time ?? R.set.time, budget: h.bud ?? R.set.budget, cond: h.cond || R.set.cond }); },
+  aigo() { const b = askBody(); if (!b.time) { toast('몇 시에 만날지 골라 주세요. 그 시간에 여는지 확인해야 해요.'); $('h_time')?.focus(); return; } try { if (Notification.permission === 'default') Notification.requestPermission()?.catch?.(() => {}); } catch {} act('/ai', b).then(() => refresh(true)); },
+  async three() { if (await act('/three', askBody())) D.why = []; },
   async addfood() { if (!D.fn.trim()) { toast('식당 이름을 적어 주세요.'); $('fn').focus(); return; } if (await act('/food', { name: D.fn, url: D.fu, memo: D.fm })) { D.fn = D.fu = D.fm = ''; draw(); } },
   unfood(b) { if (confirm('이 식당을 목록에서 뺄까요?')) act('/food', { remove: b.dataset.id }); },
   async final(b) { if (confirm(b.dataset.n + '(으)로 확정할까요?') && await act('/final', { id: b.dataset.id })) scrollTo(0, 0); }, unfinal: () => act('/final', { undo: true }),
+  cal() {
+    const f = R.final, no = [...R.bad, ...R.etc], e = { uid: R.code, month: R.month, day: R.plan.day, time: R.set.time, title: (R.title || '약속') + ' (' + f.name + ')', where: f.name + ', ' + spot() + ' 근처', memo: '메뉴: ' + R.plan.menus.join(', ') + (no.length ? '\n식당에 확인할 재료: ' + no.join(', ') : '') + (LOCAL ? '' : '\n' + link()) };
+    if (!APPLE) return void open(calUrl(e), '_blank', 'noopener'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([calFile(e)], { type: 'text/calendar' })); a.download = 'yaksok.ics'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); toast('받은 파일을 열면 캘린더에 들어가요.');
+  },
   share() { const f = R.final, p = R.plan, no = [...R.bad, ...R.etc]; send('[약속 정해졌어요]\n날짜: ' + dayText(R.month, p.day) + (R.set.time ? ' ' + R.set.time : '') + '\n장소: ' + spot() + ' 근처\n식당: ' + f.name + (f.address ? ' (' + f.address + ')' : '') + '\n지도: https://map.naver.com/p/search/' + encodeURIComponent(mapq(f)) + (no.length ? '\n식당에 확인할 재료: ' + no.join(', ') : '')); },
 };
 function go(v) { tab = v; if (wide()) { D.side = v === 'vote' || v === 'eat' ? v : 'sum'; draw(); $('w_' + v)?.scrollIntoView({ block: 'nearest' }); return; } draw(); if ($('stage').classList.contains('mini')) return scrollTo(0, 0); const s = document.querySelector('#room .sheet'), y = s.getBoundingClientRect().top + scrollY - 10; scrollTo({ top: Math.max(0, y) }); }

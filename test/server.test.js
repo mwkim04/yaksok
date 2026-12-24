@@ -108,3 +108,20 @@ test('AI 예산: 한도를 넘지 않고, 쓴 만큼만 남고, 실패하면 돌
   x = setup({ kind: 'ok' }); c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); await x.s.runJob(...x.jobs[0], async () => { throw new Error('끊김'); }); assert.equal((await usage(x)).usd, .5);
   const r = await x.s.handle(new Request('http://t/api/usage')), j = await r.json(); assert.equal(j.쓴_돈_달러, .5); assert.equal(j.한도_달러, 20);
 });
+test('다시 찾기: 이유를 반영하고, 보여 준 식당은 다시 안 나오고, 이상한 이유는 버림', async () => {
+  const L = ['노원', '사당', '잠실', '부천', '혜화'], mk = async kind => { const x = setup({ kind }), c = await room(x, 5); await Promise.all(L.map((loc, i) => x.call(i + 1, 'POST', `rooms/${c}/me`, { d: { 9: 'ok' }, loc }))); return [x, c]; };
+  let [x, c] = await mk('ok'), qs = []; const go = async why => { const r = await x.call(1, 'POST', `rooms/${c}/ai`, { day: 9, time: '19:00', budget: 25000, why }); assert.equal(r.st, 200, r.error); await x.s.runJob(...x.jobs.at(-1), q => { qs.push(q); return x.ai(q); }); return x.call(1, 'GET', 'rooms/' + c); };
+  const v = await go(['price']), one = v.foods.filter(f => f.pick); assert.deepEqual(qs[0].why, []); assert.equal(qs[0].budget, 25000); assert.deepEqual(v.pick.why, []);   // 첫 추천에는 이유가 없다
+  const w = await go(['price', 'menu', 'far', 'zzz']), q = qs[1]; assert.deepEqual(q.why, ['price', 'far', 'menu']); assert.equal(q.budget, 13000); assert.ok(!q.menus.some(m => one.some(f => f.kind === m)) && q.menus.length);
+  const far = Math.max(...v.places.filter(p => one.some(f => f.place === p.n)).map(p => p.max)), near = Math.min(...v.places.map(p => p.max)); assert.ok(q.places.every(p => p.max < far || p.max === near)); assert.ok(one.every(f => q.skip.includes(f.name)));
+  assert.equal(w.ai.status, 'empty'); assert.deepEqual(w.foods.map(f => f.id), v.foods.map(f => f.id));   // 같은 식당뿐이면 지난 추천을 그대로 둔다
+  const { promptFor } = await import('../lib/ai.js'), t = promptFor(q); assert.ok(t.includes('13,000원 이하') && t.includes('비쌌음') && t.includes(one[0].name)); assert.ok(!promptFor(qs[0]).includes('마음에 안 든'));
+  [x, c] = await mk(); const a = await x.call(1, 'POST', `rooms/${c}/three`, { day: 9, budget: 30000 }), b = await x.call(1, 'POST', `rooms/${c}/three`, { day: 9, budget: 30000, why: ['menu', 'price'] }); assert.equal(b.st, 200, b.error);
+  assert.deepEqual(b.pick.why, ['price', 'menu']); assert.ok(b.pick.cap < 30000); assert.equal(b.set.budget, 30000); assert.ok(b.foods.every(f => !a.foods.some(g => g.kind === f.kind || g.name === f.name)));
+});
+test('캘린더: 한국 시간을 맞게 바꾸고, 시간이 없으면 하루 종일, 특수문자와 긴 줄 처리', async () => {
+  const { calSpan, calUrl, calFile } = await import('../public/shared/cal.js'), e = { uid: 'ABC', month: [2027, 1], day: 31, time: '08:30', title: '모임, 끝', where: '가'.repeat(60), memo: '첫줄\n둘째' };
+  assert.deepEqual(calSpan([2027, 1], 31, '19:00'), { all: false, a: '20270131T100000Z', b: '20270131T120000Z' }); assert.equal(calSpan([2027, 1], 31, '08:30').a, '20270130T233000Z'); assert.deepEqual(calSpan([2027, 12], 31, ''), { all: true, a: '20271231', b: '20280101' });
+  const t = calFile(e, new Date(0)); assert.ok(t.split('\r\n').every(l => Buffer.byteLength(l) <= 75)); const u = t.replace(/\r\n /g, ''); assert.ok(u.includes('SUMMARY:모임\\, 끝') && u.includes('DESCRIPTION:첫줄\\n둘째') && u.includes('DTSTAMP:19700101T000000Z') && u.includes('가'.repeat(60))); assert.ok(calFile({ ...e, time: '' }).includes('DTEND;VALUE=DATE:20270201'));
+  assert.equal(new URL(calUrl(e)).searchParams.get('dates'), '20270130T233000Z/20270131T013000Z');
+});
