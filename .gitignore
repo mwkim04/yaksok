@@ -4,3 +4,4 @@ node_modules/
 .netlify/
 .DS_Store
 *.log
+클로드키.txt
