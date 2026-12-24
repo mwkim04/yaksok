@@ -3,7 +3,7 @@ import { MENU, ALG, DIS, LIKE } from './menu.js';
 export { MENU, ALG, DIS, LIKE };
 export const W = '일월화수목금토';
 export const COND = '단체석,예약 가능,주차,조용한 곳,늦게까지 영업'.split(',');
-export const BUDGET = [0, 10000, 15000, 20000, 30000, 50000];
+export const BUDGET = [0, 10000, 15000, 20000, 25000, 30000, 50000];
 export const MAX = 8;
 export const daysIn = ([y, m]) => new Date(Date.UTC(y, m, 0)).getUTCDate();           // m은 1~12
 export const dow = ([y, m], d) => new Date(Date.UTC(y, m - 1, d)).getUTCDay();
