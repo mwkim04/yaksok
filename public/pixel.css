@@ -37,12 +37,13 @@ nav button{border-radius:8px;border:1.5px solid var(--line)}nav button[aria-curr
 nav button.done::after{border-radius:0;width:7px;height:7px}nav button[aria-current=step].done::after{background:var(--lime)}
 /* 달력 */
 .seg{gap:6px;padding:0;background:none}.seg button{background:var(--card);border-color:var(--line)}.seg button[aria-pressed=true].o,.seg button[aria-pressed=true].x{background:var(--ink);color:var(--card);border-color:var(--ink)}
-.cal{gap:5px}.cal .wd{border:0}.cal .day{border-radius:6px;border-color:transparent;max-width:none;max-height:52px;width:100%}
+.cal{gap:5px}.cal .wd{border:0}.cal .day{border-radius:6px;border-color:var(--line);max-width:none;max-height:52px;width:100%}
 .cal .ok{background:var(--ink);color:var(--card)}.cal .no{background:var(--tint);color:var(--sub);text-decoration:line-through}.cal .day small{font-size:11px;margin-top:1px}.cal .no small{display:inline-block;width:100%}
 .chips button{border-radius:7px}.chips button[aria-pressed=true],.like button[aria-pressed=true]{background:var(--ink);color:var(--card);border-color:var(--ink)}
 .aibox{border-radius:10px}.aibox select{background:var(--card)}
 .three{border:1.5px solid var(--ink);border-radius:10px}.three h3,#tab .three h3{font-size:20px}.dotr span{color:var(--ink)}.three .vb[aria-pressed=true]{background:var(--lime);color:var(--dark);border-color:var(--dark);--red:#2b2c27;--onred:#fbf9ee}
 .proof li::before{border-radius:3px}
+.seek{text-align:center;padding:24px 16px 20px}.seek b{display:block;font-size:18px}.seek .note{margin:6px 0 0}.px{display:flex;justify-content:center;gap:5px;margin-bottom:16px}.px i{width:12px;height:12px;background:var(--ink);opacity:.16;animation:px 1.2s steps(1) infinite}.px i:nth-child(2){animation-delay:0.2s}.px i:nth-child(3){animation-delay:0.4s}.px i:nth-child(4){animation-delay:0.6s}.px i:nth-child(5){animation-delay:0.8s}.px i:nth-child(6){animation-delay:1.0s}@keyframes px{0%{opacity:1}34%{opacity:.5}67%{opacity:.16}}@media(prefers-reduced-motion:reduce){.px i{animation:none;opacity:.5}}
 /* 투표와 식당: 고른 것은 라임색 */
 .opt{border:0;border-bottom:1px solid var(--line);border-radius:0}.opt b{font-size:19px}.tile{border-radius:9px;border-color:var(--line)}.tile b{font-size:20px}
 .opt[aria-pressed=true],.tile[aria-pressed=true]{background:var(--lime);color:var(--dark);--sub:#4c4d40;--ink:#2b2c27;--card:#fbf9ee;--line:#2b2c2759;--gold:#2b2c27;--red:#2b2c27;--ok:#2b2c27;--onok:#fbf9ee}
@@ -54,8 +55,23 @@ nav button.done::after{border-radius:0;width:7px;height:7px}nav button[aria-curr
 .mine-st{background:var(--lime);color:var(--dark);border-radius:9px;border:1.5px solid var(--dark)}.mine-st small{color:#4c4d40}.mine-st b{font-size:26px;font-weight:700}
 .food.won{background:var(--lime);color:var(--dark);border-radius:10px;border:1.5px solid var(--dark);--sub:#4c4d40;--ink:#2b2c27;--card:#fbf9ee;--tint:#fbf9ee;--ok:#2b2c27;--onok:#fbf9ee}.food h3{font-size:21px}
 .nv{border:1.5px solid var(--ink);border-radius:10px}.trial{border-radius:9px}
-.lines button,.mine-list button{border-color:transparent}.mine-list button{border-width:0 0 1px;border-color:var(--line)}.lines button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--ink);border-radius:8px}.sts button{border-radius:7px}
+.lines button,.mine-list button{border-color:transparent}.mine-list button{border-width:0 0 1px;border-color:var(--line)}.lines button[aria-pressed=true]{box-shadow:inset 0 -4px 0 -0px var(--ink);border-radius:0}.sts button{border-radius:7px}
 dialog{border-radius:12px;border:1.5px solid var(--ink)}dialog::backdrop{background:#2b2c27b3}#toast{border-radius:8px;color:var(--card)}
 .spin{border-radius:0;border-width:4px;animation-timing-function:steps(8)}
 .doc h1{font-size:32px}.doc .sheet{border-radius:12px}
 @media(min-width:900px){.sheet{border-radius:12px}.stage svg{max-width:420px}.stage.open svg{max-width:370px}.app nav{border-radius:12px;border:1.5px solid var(--line)}}
+/* 누를 때는 테두리를 띄우지 않는다. 탭 키로 옮겨 다닐 때만 보여 준다 */
+*{-webkit-tap-highlight-color:transparent}html:not(.kb) :focus,html:not(.kb) :focus-visible{outline:none!important}
+/* 고르는 칸 */
+select,.aibox select{appearance:none;-webkit-appearance:none;padding-right:34px;text-overflow:ellipsis;background-color:var(--card);background-image:linear-gradient(45deg,#0000 50%,var(--ink) 50%),linear-gradient(-45deg,#0000 50%,var(--ink) 50%);background-size:6px 6px;background-position:right 19px center,right 13px center;background-repeat:no-repeat}
+.aibox .two{grid-template-columns:repeat(auto-fit,minmax(min(100%,132px),1fr));gap:0 10px}
+.lines{display:block}.lines .ns{display:grid;grid-template-columns:repeat(9,minmax(0,1fr))}.lines .ns button{min-width:0;padding:4px 0}.lines .ws{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px}
+/* 도트 아이콘 */
+.ic{width:18px;height:18px;fill:currentColor;shape-rendering:crispEdges;flex:none;display:inline-block;vertical-align:-3px}
+.stage .top button:first-child{display:grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;margin-left:-10px;background:none;border-color:transparent}.stage .top .ic,.stage.open .top .ic{width:27px;max-width:none;height:27px;margin:0}
+.seg .ic{margin-right:7px}.wide .ic{margin-right:7px}.dotr .ic{width:13px;height:13px;margin-left:4px;vertical-align:-1px}
+nav button::after{display:none!important}nav .ic{display:none;width:12px;height:12px;margin-left:4px;vertical-align:-1px}nav .done .ic{display:inline-block}nav button[aria-current=step] .ic{fill:var(--lime)}
+.todo{list-style:none;padding:0;margin:16px 0 0}.todo li{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid var(--line);color:var(--sub)}.todo b{flex:1;font-weight:600}.todo i{display:grid;place-items:center;width:28px;height:28px;border:1.5px solid currentColor;border-radius:6px;font-style:normal;font-size:15px;font-weight:700}.todo .now{color:var(--ink)}.todo .now i{background:var(--ink);color:var(--card);border-color:var(--ink)}.todo .ok i{background:var(--lime);color:var(--dark);border-color:var(--dark)}
+/* 폰에서 체크하는 동안에는 식탁을 작게 두고 입력 칸을 위로 올린다 */
+@media(max-width:899px){#codeBar b{font-size:21px}#codeBar{gap:8px}.stage.mini{display:grid;grid-template-columns:132px minmax(0,1fr);align-items:center;gap:0 14px;padding-bottom:12px}.stage.mini>.top,.stage.mini>#codeBar,.stage.mini>#ticket{grid-column:1/-1}.stage.mini>svg{max-width:132px;margin:0}.stage.mini>svg text:not(.boom){display:none}.stage.mini #status{text-align:left}.stage.mini .say{font-size:19px}.stage.mini .acts{justify-content:flex-start;margin-top:8px}.stage.mini .acts button{min-height:44px;padding:6px 16px}}
+@media(max-width:359px){#codeBar span{display:none}}

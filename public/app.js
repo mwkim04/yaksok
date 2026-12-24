@@ -23,8 +23,24 @@ async function api(method, path, body, tok) {
   const j = await r.json().catch(() => ({})); if (!r.ok) throw Object.assign(new Error(j.error || (r.status === 429 ? '요청이 너무 많아요. 1분 뒤에 다시 해 주세요.' : '서버에 연결하지 못했어요.')), { code: j.code, status: r.status }); return j;
 }
 const toast = (() => { let t; return m => { const e = $('toast'); e.textContent = m; e.hidden = false; clearTimeout(t); t = setTimeout(() => e.hidden = true, 3500); }; })();
+// 도트 아이콘
+const IC = { prev: 'M5 1h2v1h-2zM4 2h2v1h-2zM3 3h2v1h-2zM2 4h2v1h-2zM3 5h2v1h-2zM4 6h2v1h-2zM5 7h2v1h-2z', next: 'M2 1h2v1h-2zM3 2h2v1h-2zM4 3h2v1h-2zM5 4h2v1h-2zM4 5h2v1h-2zM3 6h2v1h-2zM2 7h2v1h-2z', check: 'M7 1h1v1h-1zM6 2h2v1h-2zM5 3h2v1h-2zM0 4h2v1h-2zM4 4h2v1h-2zM1 5h4v1h-4zM2 6h2v1h-2z', x: 'M1 1h2v1h-2zM6 1h2v1h-2zM2 2h2v1h-2zM5 2h2v1h-2zM3 3h3v1h-3zM3 4h3v1h-3zM3 5h3v1h-3zM2 6h2v1h-2zM5 6h2v1h-2zM1 7h2v1h-2zM6 7h2v1h-2z', o: 'M3 1h3v1h-3zM2 2h1v1h-1zM6 2h1v1h-1zM1 3h1v1h-1zM7 3h1v1h-1zM1 4h1v1h-1zM7 4h1v1h-1zM1 5h1v1h-1zM7 5h1v1h-1zM2 6h1v1h-1zM6 6h1v1h-1zM3 7h3v1h-3z' }, ic = k => '<svg class="ic" viewBox="0 0 9 9" aria-hidden="true"><path d="' + IC[k] + '"/></svg>';
+// ---- AI가 찾는 동안 다른 탭에 가거나 나갔다 와도 결과를 알려 준다. 찾는 일은 서버에서 계속 돈다
+const finding = v => ['queued', 'running'].includes(v?.ai?.status), title = () => { document.title = (D.news ? '● 추천이 나왔어요 | ' : '') + (R ? (R.title || '약속 방') + ' | 약속 메뉴 합의기' : '약속 메뉴 합의기'); };
+function news(v) {
+  const ok = v.ai.status === 'done', m = ok ? 'AI가 갈 만한 곳을 골랐어요.' : 'AI가 추천을 끝내지 못했어요. 눌러서 확인해 주세요.'; D.news = document.hidden; title();
+  if (document.hidden) { D.say = m; try { if (Notification.permission === 'granted') { const n = new Notification(v.title || '약속 메뉴 합의기', { body: m, tag: 'yaksok' + v.code, icon: 'icon.svg' }); n.onclick = () => { focus(); if (R?.code !== v.code) openRoom(v.code); n.close(); }; } } catch {} } else toast(m);
+}
+function heard(v) {      // 방 상태를 받을 때마다: 찾는 중이면 적어 두고, 끝났으면 한 번만 알린다
+  const w = L.wait ||= {}; if (finding(v)) { if (!w[v.code]) { w[v.code] = Date.now(); keep(); } return false; }
+  if (!w[v.code]) return false; delete w[v.code]; keep(); if (v.ai.status === 'idle') return false; news(v); return true;
+}
+setInterval(async () => {      // 첫 화면이나 다른 방에 있을 때
+  for (const [c, at] of Object.entries(L.wait || {})) { if (c === code) continue; if (!L.rooms[c] || Date.now() - at > 9e5) { delete L.wait[c]; keep(); continue; }
+    try { const v = await api('GET', '/' + c, null, L.rooms[c].t); if (v.join) { delete L.wait[c]; keep(); } else if (c !== code && heard(v)) { L.rooms[c].news = true; keep(); } else continue; if (!R && !J) draw(); } catch (x) { if (x.code === 'noroom') { delete L.wait[c]; keep(); } } }
+}, 6000);
 function applyView(v) {      // 아직 서버에 안 보낸 내 체크는 지우지 않고 위에 얹는다
-  if (vn && R) { v.mine = R.mine; v.votes = R.votes; } if (R && !R.plan && v.plan && tab === 'vote') tab = 'eat'; R = v; const p = pend; if (p.d) for (const k in p.d) { if (p.d[k]) R.me.d[k] = p.d[k]; else delete R.me.d[k]; }
+  if (vn && R) { v.mine = R.mine; v.votes = R.votes; } if (R && !R.plan && v.plan && tab === 'vote') tab = 'eat'; if (heard(v) && !document.activeElement?.matches('input,select')) { tab = v.plan ? 'eat' : 'vote'; D.side = tab; } R = v; const p = pend; if (p.d) for (const k in p.d) { if (p.d[k]) R.me.d[k] = p.d[k]; else delete R.me.d[k]; }
   for (const k of ['f', 'l', 'etc', 'loc']) if (k in p) R.me[k] = p[k];
   const x = L.rooms[v.code]; if (x && (x.title !== v.title || x.m?.[1] !== v.month[1])) { x.title = v.title; x.m = v.month; keep(); }
 }
@@ -48,7 +64,7 @@ async function act(path, body, busy) {
 }
 async function refresh(force) {
   clearTimeout(timer); if (!R) return; const e = epoch;
-  if (!document.hidden && !sending) try { const v = await api('GET', '/' + code + (force ? '' : '?rev=' + R.rev)); if (e !== epoch) return; if (v.join) gone({ code: 'notmember' }); else if (!v.same && !sending) { applyView(v); draw(); } if (fails) { fails = 0; saving(''); } }
+  if ((!document.hidden || finding(R)) && !sending) try { const v = await api('GET', '/' + code + (force ? '' : '?rev=' + R.rev)); if (e !== epoch) return; if (v.join) gone({ code: 'notmember' }); else if (!v.same && !sending) { applyView(v); draw(); } if (fails) { fails = 0; saving(''); } }
   catch (x) { if (e !== epoch) return; if (!gone(x) && x.net) { fails++; saving('연결이 끊겼어요. 다시 연결하는 중이에요.', 1); } }
   if (R && e === epoch) { clearTimeout(timer); timer = setTimeout(refresh, Date.now() - lastAct > 6e5 ? 30000 : 5000); }
 }
@@ -60,7 +76,7 @@ async function openRoom(c, tok) {
   catch (x) { if (e !== epoch) return; if (x.code === 'noroom') delete L.rooms[code]; code = ''; D.msg = LOCAL && x.code === 'noroom' ? '이 기기에서 만든 방이 아니에요. 체험판에서는 이 기기에서 만든 방만 열려요.' : x.message; history.replaceState(null, '', location.pathname); }
   keep(); D.busy = ''; draw(); scrollTo(0, 0);
 }
-function enter(v, t) { J = null; code = v.code; L.rooms[code] = { t, title: v.title, m: v.month, at: Date.now() }; L.nick = v.me.n; keep(); applyView(v); saving(''); tab = v.final || v.plan ? 'eat' : !Object.keys(v.me.d).length ? 'date' : !v.me.done.food ? 'food' : !v.me.done.loc ? 'loc' : 'vote'; if (v.sample && !LOCAL) tab = 'vote'; if (location.hash !== '#' + code) history.replaceState(null, '', '#' + code); clearTimeout(timer); timer = setTimeout(refresh, 5000); }
+function enter(v, t) { const back = L.wait?.[v.code] || L.rooms[v.code]?.news || finding(v); J = null; code = v.code; L.rooms[code] = { t, title: v.title, m: v.month, at: Date.now() }; L.nick = v.me.n; keep(); applyView(v); saving(''); tab = v.final || v.plan ? 'eat' : !Object.keys(v.me.d).length ? 'date' : !v.me.done.food ? 'food' : !v.me.done.loc ? 'loc' : 'vote'; if (v.sample && !LOCAL) tab = 'vote'; if (back) { tab = v.plan ? 'eat' : 'vote'; D.side = tab; } if (location.hash !== '#' + code) history.replaceState(null, '', '#' + code); clearTimeout(timer); timer = setTimeout(refresh, 5000); }
 
 // ---- 그리기. 글자를 입력하는 중인 칸은 다시 그리지 않아서 한글이 끊기지 않는다.
 let late = false;
@@ -82,9 +98,9 @@ const spot = () => (R.region === 'daegu' && !['경산', '하양', '영남대'].i
 
 function drawHome() {
   const mine = Object.entries(L.rooms).sort((a, b) => (b[1].at || 0) - (a[1].at || 0)).slice(0, 5);
-  paint($('homeSheet'), `${mine.length ? '<h2>내 방</h2><div class="mine-list">' + mine.map(([c, x]) => '<button data-a="open" data-c="' + c + '"><span>' + esc(x.title || '약속 방') + '</span><small>' + (x.m ? x.m[1] + '월 · ' : '') + c + '</small></button>').join('') + '</div><div class="sec">' : '<div>'}<h2>방 만들기</h2><label for="nick">내 이름</label><input id="nick" maxlength="8" placeholder="예: 지우" autocomplete="off" value="${esc(D.nick)}">
+  paint($('homeSheet'), `${mine.length ? '<h2>내 방</h2><div class="mine-list">' + mine.map(([c, x]) => '<button data-a="open" data-c="' + c + '"><span>' + esc(x.title || '약속 방') + '</span><small>' + (x.news ? '<b>추천 나왔어요</b>' : L.wait?.[c] ? 'AI가 찾는 중…' : (x.m ? x.m[1] + '월 · ' : '') + c) + '</small></button>').join('') + '</div><div class="sec">' : '<div>'}<h2>방 만들기</h2><label for="nick">내 이름</label><input id="nick" maxlength="8" placeholder="예: 지우" autocomplete="off" value="${esc(D.nick)}">
 <label for="title">약속 이름 <small>(안 적어도 돼요)</small></label><input id="title" maxlength="20" placeholder="예: 종강 파티" autocomplete="off" value="${esc(D.title)}">
-<div class="two"><div><span class="lab">언제쯤</span><div class="row" style="flex-wrap:nowrap"><button data-a="hm" data-n="-1" data-k="hm-" aria-label="이전 달" ${moIdx(D.month) <= moIdx(nowMo) ? 'disabled' : ''}>‹</button><b class="grow" style="text-align:center">${moText(D.month)}</b><button data-a="hm" data-n="1" data-k="hm+" aria-label="다음 달" ${moIdx(D.month) >= moIdx(nowMo) + 11 ? 'disabled' : ''}>›</button></div></div>
+<div class="two"><div><span class="lab">언제쯤</span><div class="row" style="flex-wrap:nowrap"><button data-a="hm" data-n="-1" data-k="hm-" aria-label="이전 달" ${moIdx(D.month) <= moIdx(nowMo) ? 'disabled' : ''}>${ic('prev')}</button><b class="grow" style="text-align:center">${moText(D.month)}</b><button data-a="hm" data-n="1" data-k="hm+" aria-label="다음 달" ${moIdx(D.month) >= moIdx(nowMo) + 11 ? 'disabled' : ''}>${ic('next')}</button></div></div>
 <div><span class="lab">어디서</span><div class="chips like" style="margin-top:0">${chips('reg', Object.keys(REGION), [D.region], x => REGION[x])}</div></div></div>
 <button class="main wide mt" data-a="make" ${D.busy ? 'disabled' : ''}>${D.busy === 'make' ? '식탁 차리는 중…' : '합의 시작!'}</button></div>
 <div class="sec"><h3>코드로 입장</h3><div class="row" style="margin-top:12px;flex-wrap:nowrap"><input id="code" maxlength="6" placeholder="방 코드 6자리" aria-label="방 코드" autocomplete="off" autocapitalize="characters" value="${esc(D.code)}"><button class="ent" data-a="enter" ${D.busy ? 'disabled' : ''} style="flex:none">입장</button></div>
@@ -130,8 +146,8 @@ function print(box) {
   }; step(t0);
 }
 function drawTicket(pop) {
-  const n = R.members.length, f = R.final, p = R.plan, no = [...R.bad, ...R.etc], show = ticketOn && p; $('stage').classList.toggle('open', !!show); $('rTitle').textContent = R.title || R.month[1] + '월 약속'; paint($('codeBar'), '<span>방 코드</span><b>' + R.code + '</b><button data-a="code">복사</button>');
-  $('codeBar').hidden = !!show;      // 영수증에 방 코드가 같이 찍힌다
+  const n = R.members.length, f = R.final, p = R.plan, no = [...R.bad, ...R.etc], show = ticketOn && p; $('stage').classList.toggle('open', !!show); $('rTitle').textContent = R.title || R.month[1] + '월 약속'; paint($('codeBar'), '<span>방 코드</span><b>' + R.code + '</b><button data-a="code">복사</button>' + (n < MAX && !LOCAL ? '<button class="' + (n < 2 ? 'main' : '') + '" data-a="invite">초대</button>' : ''));
+  $('codeBar').hidden = !!show; $('stage').classList.toggle('mini', !wide() && !show && !drawStage.busy && (['date', 'food', 'loc'].includes(tab) || tab === 'eat' || !!R.pick || finding(R)));      // 영수증에 방 코드가 같이 찍힌다
   const dn = show ? dishFor(p, f) : '', links = f ? maps(mapq(f), true, f.src === 'naver') : '', row = (t, a, b) => `<div class="rl"><span>${t}</span><p><b>${a}</b>${b ? '<small>' + b + '</small>' : ''}</p></div>`;
   paint($('ticket'), show ? `<div class="rcw"><div class="rslot"></div><div class="rwin"><div class="rpp"><div class="rc"><h2>약속 영수증</h2><p class="rn">${esc(R.members.map(m => m.n.replace('(가상)', '')).join(', '))} · ${n}명</p>
 ${row('날짜', dayText(R.month, p.day), clock(R.set.time))}${row('장소', esc(f ? f.name : spot()), esc(f ? spot() + ' 근처' + (f.address ? ', ' + f.address : '') : '식당은 아직 고르는 중이에요'))}
@@ -144,7 +160,7 @@ ${row('날짜', dayText(R.month, p.day), clock(R.set.time))}${row('장소', esc(
   const left = R.members.filter(m => !(m.date && m.food && m.loc)).map(m => m.id === R.me.id ? '나' : m.n);
   const W = wide(), invite = n < MAX && !LOCAL ? '<div class="acts"><button class="' + (n < 2 ? 'main' : 'card') + '" data-a="invite">초대 링크 보내기</button></div>' : '';
   if (W && n > 1) return paint($('status'), show ? '' : (left.length ? '' : '<p class="do say">모두 장전 완료!</p><p class="note">' + (D.side === 'vote' ? '오른쪽에서 갈 곳을 골라 주세요.' : R.me.host ? '추천 보기를 누르면 갈 만한 곳을 골라 줘요.' : '추천 보기에서 투표해 주세요. 방장이 발사해요.') + '</p>') + invite);
-  paint($('status'), show ? '' : `<p class="do say">${n < 2 ? '친구를 불러 앉혀 주세요' : left.length ? n + '명 중 ' + (n - left.length) + '명 장전' : '모두 장전 완료!'}</p><p class="note">${n < 2 ? '링크를 받은 사람이 들어오면 접시가 놓여요.' : left.length ? '아직 체크 중: ' + esc(nameList(left)) : R.me.host ? '정하기에서 표를 보고 발사하세요.' : '정하기에서 투표해 주세요. 방장이 발사해요.'}</p><div class="acts">${n > 1 && !left.length && tab !== 'vote' ? '<button class="main" data-v="vote">정하러 가기</button>' : ''}${n < MAX && !LOCAL ? '<button class="' + (n < 2 ? 'main' : 'card') + '" data-a="invite">초대 링크 보내기</button>' : ''}</div>`);
+  paint($('status'), show ? '' : `<p class="do say">${n < 2 ? '친구를 불러 앉혀 주세요' : left.length ? n + '명 중 ' + (n - left.length) + '명 장전' : '모두 장전 완료!'}</p><p class="note">${n < 2 ? '링크를 받은 사람이 들어오면 접시가 놓여요.' : left.length ? '아직 체크 중: ' + esc(nameList(left)) : R.me.host ? '정하기에서 표를 보고 발사하세요.' : '정하기에서 투표해 주세요. 방장이 발사해요.'}</p><div class="acts">${n > 1 && !left.length && tab !== 'vote' ? '<button class="main" data-v="vote">정하러 가기</button>' : ''}</div>`);
 }
 const mk = v => v ? '✓' : '–';
 function drawRoom() {
@@ -164,7 +180,7 @@ function calBox() {      // 달력. 휴대폰과 컴퓨터 화면이 같이 쓴�
   const d = R.me.d, mo = R.month; let h = [...W].map((x, i) => '<button class="wd" data-a="col" data-w="' + i + '" data-k="w' + i + '" aria-label="' + x + '요일 모두 바꾸기">' + x + '</button>').join('') + '<span></span>'.repeat(dow(mo, 1));
   for (let n = 1; n <= daysIn(mo); n++) { const s = d[n] || ''; h += '<button data-a="day" data-d="' + n + '" data-k="d' + n + '" class="day ' + s + '" ' + (ymd(mo, n) < today ? 'disabled' : '') + ' aria-label="' + n + '일 ' + (s === 'ok' ? '되는 날' : s === 'no' ? '안 되는 날' : '비어 있음, 안 되는 날로 봐요') + '">' + n + (s ? '<small>' + (s === 'ok' ? '○' : '✕') + '</small>' : '') + '</button>'; }
   const ok = freeDays().filter(n => d[n] === 'ok').length, seg = (k, t) => '<button class="' + (k === 'ok' ? 'o' : 'x') + '" data-a="dmode" data-m="' + k + '" data-k="dm' + k + '" aria-pressed="' + (D.dmode === k) + '">' + t + '</button>';
-  return { ok, h: `<div class="seg" role="group" aria-label="체크할 종류">${seg('ok', '○ 되는 날')}${seg('no', '✕ 안 되는 날')}</div><div class="cal">${h}</div>` };
+  return { ok, h: `<div class="seg" role="group" aria-label="체크할 종류">${seg('ok', ic('o') + '되는 날')}${seg('no', ic('x') + '안 되는 날')}</div><div class="cal">${h}</div>` };
 }
 function tDate() {
   const d = R.me.d, mo = R.month, { ok, h } = calBox();
@@ -182,14 +198,15 @@ ${foodMore()}
 }
 const lb = (l, big) => '<span class="lb' + (l.short.length > 1 ? ' w' : '') + '" style="--c:' + l.color + ';--t:' + l.text + '">' + l.short + (big ? '' : '<span class="sr">' + (l.short.length > 1 ? '' : '호선') + '</span>') + '</span>';
 function tLoc() {
-  const m = R.me; return `<h2>어디서 출발해요?</h2>${m.loc ? '<div class="mine-st"><span><small>내 출발역</small><b class="do">' + esc(stName(m.loc)) + '</b></span><span class="lbs">' + linesAt(R.region, m.loc).map(l => lb(l)).join('') + '</span></div>' : ''}<input id="q" class="mt" placeholder="역 이름 찾기 (예: 한성대입구)" aria-label="역 이름 찾기" autocomplete="off" value="${esc(D.q)}"><div id="found"></div>${m.loc ? next('vote', '다음: 정하기') : '<button class="link" data-a="noloc">출발역 없이 넘어가기</button>'}`;
+  const m = R.me; return `<h2>어디서 출발해요?</h2>${m.loc ? '<div class="mine-st"><span><small>내 출발역</small><b class="do">' + esc(stName(m.loc)) + '</b></span><span class="lbs">' + linesAt(R.region, m.loc).map(l => lb(l)).join('') + '</span></div>' + next('vote', '다음: 정하기') + '<p class="note" style="margin:22px 0 0">다른 역으로 바꾸려면</p>' : ''}<input id="q" class="mt" placeholder="역 이름 찾기 (예: 한성대입구)" aria-label="역 이름 찾기" autocomplete="off" value="${esc(D.q)}"><div id="found"></div>${m.loc ? '' : '<button class="link" data-a="noloc">출발역 없이 넘어가기</button>'}`;
 }
 function drawFind() {
   const e = $('found'); if (!e) return; const r = R.region, q = D.q.trim().replace(/역$/, ''), all = lines(r), one = (n, l) => { const o = linesAt(r, n), x = l || o[0]; return '<button data-a="chip" data-g="loc" data-c="' + esc(n) + '" data-k="loc' + esc(n) + '" aria-pressed="' + (R.me.loc === n) + '" style="--c:' + x.color + ';--t:' + x.text + '">' + (l ? '' : '<span class="lbs">' + o.map(y => lb(y)).join('') + '</span>') + esc(n) + (l && o.length > 1 ? '<span class="dots" aria-hidden="true">' + o.filter(y => y !== l).map(y => '<i style="background:' + y.color + '"></i>').join('') + '</span>' : '') + '</button>'; };
   if (q) { const l = stations(r).filter(n => n.includes(q)).sort((a, b) => b.startsWith(q) - a.startsWith(q) || a.length - b.length).slice(0, 12); return paint(e, l.length ? '<div class="sts">' + l.map(n => one(n)).join('') + '</div>' : '<p class="note">찾는 역이 없어요. 가까운 다른 역 이름을 적어 보세요.</p>'); }
   const cur = all.find(l => l.label === D.line) || (R.me.loc ? linesAt(r, R.me.loc)[0] : null);
-  paint(e, '<div class="lines" role="group" aria-label="호선 고르기">' + all.map(l => '<button data-a="line" data-l="' + l.label + '" data-k="ln' + l.label + '" aria-label="' + l.label + '" aria-pressed="' + (l === cur) + '">' + lb(l, true) + '</button>').join('') + '</div>' + (cur ? '<h3 class="mt">' + cur.label + '</h3>' + cur.parts.map((p, i) => (i ? '<p class="note" style="margin:14px 0 0">' + esc(p[0]) + (p.length > 1 ? ' ~ ' + esc(p.at(-1)) : '') + '</p>' : '') + '<div class="sts">' + p.map(n => one(n, cur)).join('') + '</div>').join('') : '<p class="note">호선을 누르면 역이 순서대로 나와요.</p>'));
+  paint(e, '<div class="lines" role="group" aria-label="호선 고르기">' + [all.filter(l => l.short.length < 2), all.filter(l => l.short.length > 1)].map((g, i) => g.length ? '<div class="' + (i ? 'ws' : 'ns') + '">' + g.map(l => '<button data-a="line" data-l="' + l.label + '" data-k="ln' + l.label + '" aria-label="' + l.label + '" aria-pressed="' + (l === cur) + '">' + lb(l, true) + '</button>').join('') + '</div>' : '').join('') + '</div>' + (cur ? '<h3 class="mt">' + cur.label + '</h3>' + cur.parts.map((p, i) => (i ? '<p class="note" style="margin:14px 0 0">' + esc(p[0]) + (p.length > 1 ? ' ~ ' + esc(p.at(-1)) : '') + '</p>' : '') + '<div class="sts">' + p.map(n => one(n, cur)).join('') + '</div>').join('') : '<p class="note">호선을 누르면 역이 순서대로 나와요.</p>'));
 }
+for (const e of ['keydown', 'pointerdown']) addEventListener(e, x => { if (e === 'pointerdown' || x.key === 'Tab') document.documentElement.classList.toggle('kb', e === 'keydown'); }, true);
 // ---- 컴퓨터 화면
 let mapDraw;
 function drawDesk() {
@@ -201,7 +218,7 @@ function drawDesk() {
   const c = calBox(), done = Object.keys(m.d).length && m.done.food && m.done.loc, ln = m.loc ? linesAt(R.region, m.loc) : [];
   paint($('wL'), sec('date', '되는 날', c.h + '<p class="note">비워 둔 날은 안 되는 날로 봐요.</p>') + sec('food', '못 먹는 음식', '<div class="chips">' + chips('f', EASY, m.f) + '</div>' + foodMore()) + sec('like', '당기는 것', '<div class="chips like">' + chips('l', LIKE, m.l) + '</div>')
     + sec('loc', '가까운 역', '<details class="locbox" id="wLocBox"><summary><span>' + (m.loc ? esc(stName(m.loc)) : m.done.loc ? '출발역 없이 할게요' : '역을 골라 주세요') + '</span><span class="lbs">' + ln.map(l => lb(l)).join('') + '</span></summary><input id="q" placeholder="역 이름 찾기" aria-label="역 이름 찾기" autocomplete="off" value="' + esc(D.q) + '"><div id="found"></div>' + (m.loc ? '' : '<button class="link" data-a="noloc">출발역 없이 할래요</button>') + '</details>')
-    + '<button class="wide" id="wDone" data-a="alldone" data-k="alldone" ' + (done ? 'disabled' : '') + '>' + (done ? '✓ 체크 다 했어요' : '체크 다 했어요') + '</button>'); drawFind();
+    + '<button class="wide" id="wDone" data-a="alldone" data-k="alldone" ' + (done ? 'disabled' : '') + '>' + (done ? ic('check') + '체크 다 했어요' : '체크 다 했어요') + '</button>'); drawFind();
   // 오른쪽: 지금 1등 약속, 모인 사람, 만날 곳 후보. 추천 보기를 누르면 같은 자리에 추천이 나온다
   if (side === 'eat') paint($('wR'), tEat()); else if (side === 'vote') paint($('wR'), '<button class="back" data-a="side" data-m="sum" data-k="back">‹ 돌아가기</button>' + tVote());
   else { const T = topPicks(), d = R.days.find(x => String(x.d) === T.date), sp = D.focus && R.places.some(p => p.n === D.focus) ? D.focus : R.places[0]?.n;
@@ -227,14 +244,15 @@ function tVote() {
 ${D1 ? box('date', '날짜', dayText(R.month, D1.d), (D1.all ? '모두 되는 날' : D1.ok + '명 가능' + (D1.no ? ', ' + D1.no + '명 안 됨' : '')) + votes('date', T.date), (n > 1 && !R.days.some(d => d.all) ? '<p class="note">모두 되는 날은 아직 없어요. 안 되는 사람이 적은 날부터 보여 줄게요.</p>' : '<p class="note">' + (R.days.some(d => d.all) ? '모두가 되는 날만 모았어요. 그중 금요일과 주말을 먼저 보여 줘요.' : '사정이 같으면 금요일과 주말을 먼저 보여 줘요.') + '</p>') + days) : '<p>아직 되는 날이 없어요.</p><button class="wide" data-v="date">날짜 체크하러 가기</button>'}
 ${P1 ? box('place', '만날 곳', esc(stName(P1.n)), '가장 먼 사람 약 ' + P1.max + '분' + votes('place', T.place), '<p class="note">점 하나가 한 사람이에요. 점이 모여 있을수록 공평하고, 빨간 점이 나예요. 급행, 막차, 걷는 시간은 뺀 예상 시간이에요.</p>' + pl) : '<p class="note">두 명 이상이 출발역을 고르면 만날 곳이 나와요. 지금은 ' + R.located + '명이 골랐어요.</p>'}
 ${M1 ? box('menu', '메뉴', esc(M1.n), (M1.like ? M1.like + '명이 당기는 종류' : '모두 먹을 수 있어요') + votes('menu', T.menu), '<div class="tiles">' + me + '</div>' + (open && R.me.host && R.menuCount > 4 ? '<button class="link" data-a="reroll" data-k="reroll" ' + (D.busy ? 'disabled' : '') + '>다른 메뉴 뽑기</button>' : '')) : '<p>모두가 먹을 수 있는 메뉴가 없어요. 각자 고르는 푸드코트는 어때요?</p>'}
-${open && all.length ? '<button class="' + (done ? '' : 'main ') + 'wide mt" data-a="yes" data-k="yes" ' + (done ? 'disabled' : '') + '>' + (done ? '✓ 좋다고 했어요' : '다 좋아요') + '</button><p class="note">다른 게 좋으면 칸을 눌러서 고르세요.</p>' : ''}${R.bad.length || R.etc.length ? '<p class="note">' + (R.bad.length ? '메뉴에서 뺀 것: ' + esc(R.bad.join(', ')) + '. ' : '') + (R.etc.length ? '따로 확인할 것: ' + esc(R.etc.join(', ')) + '. ' : '') + '가게마다 재료가 달라서 알레르기는 식당에 꼭 물어보세요.</p>' : ''}` + (open ? hostPanel() + '</details>' : '');
+${open && all.length ? '<button class="' + (done ? '' : 'main ') + 'wide mt" data-a="yes" data-k="yes" ' + (done ? 'disabled' : '') + '>' + (done ? ic('check') + '좋다고 했어요' : '다 좋아요') + '</button><p class="note">다른 게 좋으면 칸을 눌러서 고르세요.</p>' : ''}${R.bad.length || R.etc.length ? '<p class="note">' + (R.bad.length ? '메뉴에서 뺀 것: ' + esc(R.bad.join(', ')) + '. ' : '') + (R.etc.length ? '따로 확인할 것: ' + esc(R.etc.join(', ')) + '. ' : '') + '가게마다 재료가 달라서 알레르기는 식당에 꼭 물어보세요.</p>' : ''}` + (open ? hostPanel() + '</details>' : '');
 }
+const SEEK = '<div class="aibox seek" role="status"><span class="px" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span><b>AI가 가격, 영업시간, 자리를 찾아보고 있어요</b><p class="note">보통 40초쯤 걸려요. 다른 탭에 가거나 나갔다 와도 돼요.</p></div>';
 // AI가 확인한 근거: 조건마다 맞는지, 어디서 봤는지
 const proof = f => '<ul class="proof">' + (f.checks || []).map(c => '<li class="' + (c.r === 'ok' ? 'y' : c.r === 'no' ? 'n' : 'q') + '"><b>' + esc(c.what) + '</b><span>' + esc(c.found) + (c.what === '가격' && f.price ? ' (' + esc(f.price) + (f.over ? ', 많이 시키면 예산을 넘어요' : '') + ')' : '') + (c.url ? ' <a href="' + esc(c.url) + '" target="_blank" rel="noopener noreferrer">근거 보기</a>' : '') + '</span></li>').join('') + '</ul>' + (f.address ? '<p class="note">' + esc(f.address) + '</p>' : '');
 // AI가 고른 만날 곳과 식당. 방장이 눌러야 확정된다
 function aiPick() {
   const a = R.ai, k = R.pick, host = R.me.host, busy = D.busy ? 'disabled' : '', live = R.mode === 'live', run = ['queued', 'running'].includes(a.status);
-  if (run) return '<div class="aibox"><p style="margin:0"><span class="spin"></span><b>AI가 가격, 영업시간, 단체석을 조사하는 중이에요.</b> 몇 분 걸릴 수 있어요.</p></div>';
+  if (run) return SEEK;
   const msg = !live || k ? '' : a.status === 'error' ? a.msg : a.status === 'empty' ? 'AI가 조건에 맞는 곳을 찾지 못했어요. ' + a.note : '';
   if (!k) {
     if (!R.days.length || !R.places.length || !R.menus.length) return '<p>' + (!R.days.length ? '되는 날이 아직 없어요.' : !R.places.length ? '두 명 이상이 출발역을 고르면 추천할 수 있어요. 지금은 ' + R.located + '명이 골랐어요.' : '모두가 먹을 수 있는 메뉴가 없어요. 각자 고르는 푸드코트는 어때요?') + '</p>';
@@ -242,7 +260,7 @@ function aiPick() {
     const h = hostNow(); return `${msg ? '<p role="alert">' + esc(msg) + '</p>' : ''}<div class="aibox"><label for="h_day" style="margin-top:0">날짜</label><select id="h_day">${R.days.map(d => opt(d.d, dayText(R.month, d.d) + ' (' + d.ok + '명 가능)', h.day)).join('')}</select><div class="two"><div><label for="h_time">시간</label>${h.timeSel}</div><div><label for="h_bud">1인당 예산</label>${h.budSel}</div></div>
 <button class="main wide mt" style="min-height:60px;font-size:19px" data-a="${live && a.left ? 'aigo' : 'three'}" data-k="go3" ${busy}>${D.busy === '/three' ? '찾는 중…' : live && a.left ? 'AI에게 3곳 추천받기' : '3곳 추천받기'}</button>${live && a.left ? (msg ? '<button class="link" data-a="three">AI 없이 3곳 추천받기</button>' : '<p class="note">이름과 출발역은 AI에게 보내지 않아요.</p>') : ''}</div>`;
   }
-  const L = R.foods.filter(f => f.pick), top = leaders(L.map(f => f.id), R.votes.food), dot = f => (f.checks || []).map(c => '<span class="' + (c.r === 'ok' ? 'y' : 'q') + '">' + esc(c.what) + (c.r === 'ok' ? ' ✓' : ' ?') + '</span>').join('') || (f.tags || []).map(t => '<span>' + esc(t) + '</span>').join('');
+  const L = R.foods.filter(f => f.pick), top = leaders(L.map(f => f.id), R.votes.food), dot = f => (f.checks || []).map(c => '<span class="' + (c.r === 'ok' ? 'y' : 'q') + '">' + esc(c.what) + (c.r === 'ok' ? ic('check') : ' ?') + '</span>').join('') || (f.tags || []).map(t => '<span>' + esc(t) + '</span>').join('');
   return `<p class="note">${dayText(R.month, k.day)}${R.set.time ? ' ' + R.set.time : ''} · ${k.by === 'ai' ? 'AI가 웹에서 조사했어요' : '정부 자료에서 골랐어요. 지도에서 한번 확인해 주세요'}</p>${L.map(f => { const v = R.votes.food[f.id] || 0, my = R.mine.food.includes(f.id); return `<article class="three"><div class="hd"><h3>${esc(f.name)}</h3>${vt('food', f.id)}</div><p>${esc(stName(f.place))} · ${esc(f.kind)}${f.price && f.src === 'ai' ? ' · ' + esc(f.price) : ''}</p>${dot(f) ? '<p class="dotr">' + dot(f) + '</p>' : ''}<div class="row"><button class="grow vb" ${press('food', f.id, true)}><span class="tok"></span>${my ? '골랐어요' : '여기 좋아요'}</button>${host && v && top.includes(f.id) ? '<button class="main" data-a="final" data-id="' + f.id + '" data-n="' + esc(f.name) + '" ' + busy + '>확정</button>' : ''}</div>
 <details class="more" id="m_${f.id}"><summary>자세히</summary>${f.reason ? '<p>' + esc(f.reason) + '</p>' : ''}${f.src === 'ai' ? proof(f) + (f.unsure ? '<p class="note">확인할 점: ' + esc(f.unsure) + '</p>' : '') : '<p class="note">' + esc([f.address, f.price && f.price + ' (2026년 9월 정부 자료)', stName(f.place) + '에서 걸어서 ' + Math.max(1, Math.round(f.m * 1.3 / 67)) + '분쯤', f.unsure].filter(Boolean).join('. ')) + '</p>'}${maps(mapq(f), false, true)}</details></article>`; }).join('')}${host ? `<button class="link" data-a="${live && a.left ? 'aigo' : 'three'}" data-k="go3" ${busy}>다른 3곳 보기${live && a.left ? ' (AI ' + a.left + '번 남음)' : ''}</button>` : '<p class="note">표를 보고 방장이 확정해요.</p>'}`;
 }
@@ -266,11 +284,12 @@ function hostPanel() {
 let NV = {};
 function nav() { const k = code + JSON.stringify(R.plan); if (NV.k !== k || Date.now() - NV.t > 36e5) { const o = NV = { k, t: Date.now() }; if (R.naver && !R.final) api('GET', '/' + code + '/naver').then(v => { o.lists = v.lists; }, x => { o.err = x.message; }).then(() => { if (NV === o && R && tab === 'eat') draw(); }); } return NV; }
 function tEat() {
-  if (!R.plan) return `<h2>아직 고를 차례가 아니에요</h2><p>날짜, 만날 곳, 메뉴가 확정되면 여기서 식당을 골라요.</p><button class="main wide mt" data-v="vote">정하기로 가기</button>`;
+  if (!R.plan) { const n = R.members.length, k = R.members.filter(m => m.date && m.food && m.loc).length, me = [Object.keys(R.me.d).length, R.me.done.food, R.me.done.loc], at = ['date', 'food', 'loc'][me.findIndex(x => !x)], st = [[!at, '내 체크', me.filter(Boolean).length + '/3'], [n > 1 && k === n, '모두 체크', k + '/' + n + '명'], [!!R.pick, '세 곳 추천받기', ''], [false, '방장이 한 곳 확정', '']], now = st.findIndex(x => !x[0]);
+    return `<h2>식당은 마지막에 정해져요</h2><ol class="todo">${st.map(([ok, t, x], i) => `<li class="${ok ? 'ok' : i === now ? 'now' : ''}"><i aria-hidden="true">${ok ? ic('check') : i + 1}</i><b>${t}${ok ? '<span class="sr"> 끝남</span>' : ''}</b><span>${x}</span></li>`).join('')}</ol>${at ? next(at, '내 체크 마저 하기') : next('vote', '정하기로 가기')}`; }
   const p = R.plan, a = R.ai, run = a.status === 'queued' || a.status === 'running', live = R.mode === 'live', s = R.set, ex = [s.budget ? s.budget.toLocaleString() + '원 이하' : '', ...s.cond].filter(Boolean), q = m => spot() + ' ' + m, top = leaders(R.foods.map(f => f.id), R.votes.food);
   const got = R.foods.filter(f => f.src === 'gov').length, found = R.found, busy = D.busy ? 'disabled' : '', kept = R.foods.filter(f => f.src === 'gov' && R.votes.food[f.id]).length;
   const find = R.final ? '' : `<div class="pad" style="margin-top:16px"><h3>${got ? '여기에 마음에 드는 곳이 없나요?' : '정부 자료에서 찾기'}</h3><p class="note">모범음식점, 백년가게, 착한가격업소처럼 정부와 시·구청이 고른 집을 먼저 보여 줘요. 후기 순서는 아니고, 지도에 안 뜨는 집도 있어요.</p>${R.me.host ? `<button class="${got || R.naver ? '' : 'main '}wide" data-a="find" data-k="find" ${busy || (kept >= 5 ? 'disabled' : '')}>${got ? '표 없는 곳만 바꾸기' : '정부 자료에서 5곳 찾기'}</button>` : got ? '' : '<p class="note">찾기는 방장이 눌러요.</p>'}${found && !found.n ? '<p role="alert"><b>' + (got ? '더 보여 줄 곳이 없어요.' : '걸어갈 거리에서 맞는 곳을 찾지 못했어요.') + '</b> 확정을 풀고 메뉴나 만날 곳을 바꾸거나, 아래에 직접 추가해 주세요.</p>' : ''}
-${live ? (run ? '<p><span class="spin"></span><b>AI가 웹에서 후기를 비교하는 중이에요.</b> 1~2분쯤 걸려요.</p>' : R.me.host ? '<button class="wide mt" data-a="ai" data-k="ai" ' + (busy || (a.left ? '' : 'disabled')) + '>AI에게 후기 비교 맡기기 (' + a.left + '번 남음)</button><p class="note">고른 조건과 못 먹는 음식만 AI에게 보내요. 이름과 출발역은 보내지 않아요.</p>' : '') + (a.status === 'error' ? '<p class="err" role="alert">' + esc(a.msg) + '</p>' : a.status === 'empty' ? '<p role="alert"><b>AI가 조건에 맞는 곳을 찾지 못했어요.</b> ' + esc(a.note) + '</p>' : a.note && !run ? '<p class="note">' + esc(a.note) + '</p>' : '') : ''}</div>`;
+${live ? (run ? SEEK : R.me.host ? '<button class="wide mt" data-a="ai" data-k="ai" ' + (busy || (a.left ? '' : 'disabled')) + '>AI에게 후기 비교 맡기기 (' + a.left + '번 남음)</button><p class="note">고른 조건과 못 먹는 음식만 AI에게 보내요. 이름과 출발역은 보내지 않아요.</p>' : '') + (a.status === 'error' ? '<p class="err" role="alert">' + esc(a.msg) + '</p>' : a.status === 'empty' ? '<p role="alert"><b>AI가 조건에 맞는 곳을 찾지 못했어요.</b> ' + esc(a.note) + '</p>' : a.note && !run ? '<p class="note">' + esc(a.note) + '</p>' : '') : ''}</div>`;
   const tags = f => (f.src === 'gov' ? [] : f.src === 'naver' ? [f.who + ' 추천', '네이버 검색'] : f.src === 'ai' ? ['AI 추천'] : [f.who + ' 추가']).concat(f.tags || []).map(t => '<span class="tag demo">' + esc(t) + '</span>').join('');
   const dl = l => '<dl>' + l.filter(x => x[1]).map(([t, x]) => '<dt>' + t + '</dt><dd>' + esc(x) + '</dd>').join('') + '</dl>', no = '확인하지 못했어요';
   const card = f => { const my = R.mine.food.includes(f.id), v = R.votes.food[f.id] || 0, won = R.final?.id === f.id; return `<article class="food ${won ? 'won' : ''}"><div class="hd"><div>${won ? '<span class="tag">확정</span>' : v && top.includes(f.id) ? '<span class="tag">' + (top.length > 1 ? '공동 1위' : '1위') + '</span>' : ''}${tags(f)}<h3>${esc(f.name)}</h3></div>${vt('food', f.id)}</div>
@@ -282,7 +301,7 @@ ${maps(mapq(f), false, true)}${R.final ? '' : `<div class="row"><button class="g
   const vt1 = f => f.src !== 'gov' || R.votes.food[f.id], gov = F.filter(f => !vt1(f)), fold = (id, t, body) => `<details class="more fold" id="${id}"><summary>${t}</summary>${body}</details>`;
   return `<h2>${R.final ? '식당까지 정해졌어요' : '어느 식당으로 갈까요?'}</h2><p class="note">${esc(spot())} 근처, ${esc(p.menus.join(', '))}${ex.length ? ' · ' + esc(ex.join(', ')) : ''}</p>${R.expired ? '<p role="alert"><b>정했던 식당의 네이버 정보가 보관 기한이 지나 지워졌어요.</b> 다시 골라 주세요.</p>' : ''}${R.final ? F.filter(f => f.id === R.final.id).map(card).join('') : warn + group('투표할 식당', F.filter(vt1)) + nbox + (R.naver ? fold('govMore', '정부 자료에서 더 찾기', gov.map(card).join('') + find) : group('정부 자료에서 찾은 식당', gov, find)) + fold('addMore', '아는 식당 직접 추가', p.menus.map(m => maps(q(m), false, true).replace('네이버 지도', '“' + esc(q(m)) + '” 지도에서 찾기')).join('') + `<label for="fn">식당 이름</label><input id="fn" maxlength="30" autocomplete="off" value="${esc(D.fn)}"><label for="fu">지도 링크 <small>(없어도 돼요)</small></label><input id="fu" inputmode="url" autocomplete="off" placeholder="https://" value="${esc(D.fu)}"><button class="wide mt" data-a="addfood" ${D.busy ? 'disabled' : ''}>추가하고 투표하기</button>`)}`;
 }
-function draw() { late = false; $('home').hidden = !!(R || J); $('join').hidden = !J; $('room').hidden = !R; document.title = R ? (R.title || '약속 방') + ' | 약속 메뉴 합의기' : '약속 메뉴 합의기'; R ? drawRoom() : J ? drawJoin() : drawHome(); }
+function draw() { late = false; $('home').hidden = !!(R || J); $('join').hidden = !J; $('room').hidden = !R; title(); R ? drawRoom() : J ? drawJoin() : drawHome(); }
 
 // ---- 동작
 async function copy(t, ok = '복사했어요. 단톡방에 붙여 넣으세요.') { try { await navigator.clipboard.writeText(t); toast(ok); } catch { const a = document.createElement('textarea'); a.value = t; document.body.append(a); a.select(); const g = document.execCommand('copy'); a.remove(); g ? toast(ok) : prompt('아래 글을 길게 눌러 복사하세요.', t); } }
@@ -325,21 +344,21 @@ const A = {
   unplan() { if (confirm('확정을 풀까요? 찾은 식당과 식당 투표가 지워져요.')) act('/plan', { undo: true }); },
   renav() { NV = {}; draw(); }, async pick(b) { const { m, n, d } = b.dataset; if (await act('/pick', { menu: m, name: n, address: d })) toast('투표할 식당에 올렸어요.'); },
   async find() { const had = R.foods.some(f => f.src); if (await act('/find') && !had) go('eat'); }, ai: () => act('/ai').then(() => refresh(true)),
-  aigo() { const h = hostVals() || {}; D.host = h; if (!h.time) { toast('몇 시에 만날지 골라 주세요. 그 시간에 여는지 확인해야 해요.'); $('h_time')?.focus(); return; } act('/ai', { day: +(h.day || topPicks().date), time: h.time, budget: h.bud, cond: h.cond || R.set.cond }).then(() => refresh(true)); },
+  aigo() { const h = hostVals() || {}; D.host = h; if (!h.time) { toast('몇 시에 만날지 골라 주세요. 그 시간에 여는지 확인해야 해요.'); $('h_time')?.focus(); return; } try { if (Notification.permission === 'default') Notification.requestPermission()?.catch?.(() => {}); } catch {} act('/ai', { day: +(h.day || topPicks().date), time: h.time, budget: h.bud, cond: h.cond || R.set.cond }).then(() => refresh(true)); },
   three() { const h = hostVals() || {}; D.host = h; act('/three', { day: +(h.day || topPicks().date), time: h.time ?? R.set.time, budget: h.bud ?? R.set.budget, cond: h.cond || R.set.cond }); },
   async addfood() { if (!D.fn.trim()) { toast('식당 이름을 적어 주세요.'); $('fn').focus(); return; } if (await act('/food', { name: D.fn, url: D.fu, memo: D.fm })) { D.fn = D.fu = D.fm = ''; draw(); } },
   unfood(b) { if (confirm('이 식당을 목록에서 뺄까요?')) act('/food', { remove: b.dataset.id }); },
   async final(b) { if (confirm(b.dataset.n + '(으)로 확정할까요?') && await act('/final', { id: b.dataset.id })) scrollTo(0, 0); }, unfinal: () => act('/final', { undo: true }),
   share() { const f = R.final, p = R.plan, no = [...R.bad, ...R.etc]; send('[약속 정해졌어요]\n날짜: ' + dayText(R.month, p.day) + (R.set.time ? ' ' + R.set.time : '') + '\n장소: ' + spot() + ' 근처\n식당: ' + f.name + (f.address ? ' (' + f.address + ')' : '') + '\n지도: https://map.naver.com/p/search/' + encodeURIComponent(mapq(f)) + (no.length ? '\n식당에 확인할 재료: ' + no.join(', ') : '')); },
 };
-function go(v) { tab = v; if (wide()) { D.side = v === 'vote' || v === 'eat' ? v : 'sum'; draw(); $('w_' + v)?.scrollIntoView({ block: 'nearest' }); return; } draw(); const s = document.querySelector('#room .sheet'), y = s.getBoundingClientRect().top + scrollY - 10; scrollTo({ top: Math.max(0, y) }); }
+function go(v) { tab = v; if (wide()) { D.side = v === 'vote' || v === 'eat' ? v : 'sum'; draw(); $('w_' + v)?.scrollIntoView({ block: 'nearest' }); return; } draw(); if ($('stage').classList.contains('mini')) return scrollTo(0, 0); const s = document.querySelector('#room .sheet'), y = s.getBoundingClientRect().top + scrollY - 10; scrollTo({ top: Math.max(0, y) }); }
 document.addEventListener('click', e => { lastAct = Date.now(); if (L.snd) sound(true); if (e.target === $('dlg')) return $('dlg').close(); const b = e.target.closest('button'); if (!b || b.disabled) return; if (document.activeElement?.matches('input:not([type=checkbox]),select')) { document.activeElement.blur(); b.isConnected && b.focus({ preventScroll: true }); } const { a, v } = b.dataset; if (v) { if (tab === 'food' && !wide() && !R.me.done.food) { R.me.done.food = true; edit({ done: 'food' }); } go(v); } else if (a) A[a]?.(b); });
 const DR = { nick: 'nick', title: 'title', code: 'code', q: 'q', fn: 'fn', fu: 'fu', fm: 'fm' };
 document.addEventListener('input', e => { const t = e.target; if (DR[t.id]) D[DR[t.id]] = t.value; if (t.id === 'q') drawFind(); if (t.id === 'etc') { pend.etc = R.me.etc = t.value; saving('저장 중…'); clearTimeout(saveT); saveT = setTimeout(flush, 900); } if (t.id === 'h_place') $('h_ownBox').hidden = t.value !== '*'; if (t.id.startsWith('h_')) D.host = hostVals(); });
 document.addEventListener('change', e => { if (e.target.id === 'h_m1') { e.target.blur(); draw(); } });
 document.addEventListener('focusout', () => { if (late) setTimeout(() => { if (late) draw(); }, 200); });
 document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.isComposing) return; const m = { nick: J ? 'join' : 'make', title: 'make', code: 'enter', fn: 'addfood', fu: 'addfood', fm: 'addfood' }[e.target.id]; if (m) { e.preventDefault(); document.querySelector('[data-a=' + m + ']')?.click(); } });
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastAct = Date.now(); refresh(); } else flush(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { lastAct = Date.now(); if (D.say) toast(D.say); D.say = ''; D.news = false; title(); refresh(); } else flush(); });
 addEventListener('online', () => { refresh(); flush(); });
 addEventListener('beforeunload', e => { if (Object.keys(pend).length) e.preventDefault(); });
 const fromHash = () => { const m = decodeURIComponent(location.hash).match(/^#([A-Za-z0-9]{6})(?:\.([a-f0-9]{40}))?$/); if (m && m[1].toUpperCase() !== code) openRoom(m[1], m[2]); return !!m; };
