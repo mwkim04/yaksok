@@ -69,6 +69,13 @@ test('기간이 지난 방은 안 열리고 지워짐', async () => { const x = 
 test('예시 방은 가상 인원으로 바로 결과가 나옴', async () => { const x = setup(); for (const region of ['seoul', 'daegu']) { const r = await x.call(1, 'POST', 'rooms', { nick: '나', month: [2027, 1], sample: true, region }); assert.equal(r.members.length, 5); assert.ok(r.days.length && r.places.length >= 3 && r.menus.length === 4); } });
 test('메뉴 다시 뽑기: 표 받은 메뉴는 남고 나머지는 바뀜', async () => { const x = setup(), c = await room(x, 1); let v = await x.call(1, 'GET', 'rooms/' + c); const [a, b] = v.menus.map(m => m.n); await x.call(1, 'POST', `rooms/${c}/vote`, { kind: 'menu', id: a, on: true }); v = await x.call(1, 'POST', `rooms/${c}/reroll`); const n = v.menus.map(m => m.n); assert.ok(n.includes(a) && !n.includes(b) && n.length === 4); });
 test('네이버: 결과가 없으면 넓은 말로 한 번 더 찾고, 쓴 검색어를 알려 줌', async () => { const x = setup({ naver: async q => q.endsWith(' 브런치') ? [{ name: 'ㄱ', cat: '양식', address: '주소', link: '' }] : [] }), c = await planned(x); const d = (await x.store.get('room/' + c)); d.data.plan.menus = ['감자 수프']; await x.store.set('room/' + c, d.data, { onlyIfMatch: d.etag }); const n = await x.call(2, 'GET', `rooms/${c}/naver`); assert.ok(n.lists[0].query.endsWith('브런치')); assert.equal((await x.call(2, 'POST', `rooms/${c}/pick`, { menu: '감자 수프', name: 'ㄱ', address: '주소' })).foods[0].kind, '감자 수프'); });
+
+test('비워 둔 날은 안 되는 날로 세고, 모두 되는 날이 있으면 그중에서만 고름', async () => {
+  const x = setup(), c = (await x.call(1, 'POST', 'rooms', { nick: '가', month: [2027, 1] })).code; await x.call(2, 'POST', `rooms/${c}/join`, { nick: '나' });
+  let v = await x.call(1, 'POST', `rooms/${c}/me`, { d: { 9: 'ok', 16: 'ok', 20: 'ok' } }); assert.equal(v.days[0].all, false); assert.equal(v.days[0].none, 1);
+  v = await x.call(2, 'POST', `rooms/${c}/me`, { d: { 16: 'ok', 20: 'ok', 23: 'ok', 9: 'no' } }); assert.deepEqual(v.days.map(d => d.d), [16, 20]); assert.deepEqual(v.tally[23], [1, 1]); assert.deepEqual(v.tally[24], [0, 2]);
+  v = await x.call(2, 'POST', `rooms/${c}/me`, { d: { 16: '', 20: '' } }); assert.ok(!v.days.some(d => d.all)); assert.ok(v.days.every(d => d.none === 0 && d.no === 1));
+});
 test('AI 조사: 장소와 식당을 함께 고르고, 방장이 눌러야 확정됨', async () => {
   const x = setup({ kind: 'ok' }), c = await room(x, 5); for (let i = 1; i <= 5; i++) await x.call(i, 'POST', `rooms/${c}/me`, { d: { 9: 'ok' }, loc: ['노원', '사당', '잠실', '부천', '혜화'][i - 1] });
   assert.equal((await x.call(2, 'POST', `rooms/${c}/ai`, { day: 9, time: '19:00' })).st, 403); assert.equal((await x.call(1, 'POST', `rooms/${c}/ai`, { day: 9 })).st, 400);
@@ -89,5 +96,15 @@ test('AI 조사: 체크가 바뀌면 추천을 숨기고, 후보에 없는 곳�
 test('AI 없이 추천 3곳: 딱 세 곳, 메뉴가 서로 다르고, 다시 누르면 다른 곳', async () => {
   const x = setup(), c = await room(x, 2); assert.equal((await x.call(1, 'POST', `rooms/${c}/three`, { day: 9 })).st, 400); for (let i = 1; i <= 2; i++) await x.call(i, 'POST', `rooms/${c}/me`, { d: { 9: 'ok' }, loc: i === 1 ? '혜화' : '사당' }); assert.equal((await x.call(2, 'POST', `rooms/${c}/three`, { day: 9 })).st, 403);
   let v = await x.call(1, 'POST', `rooms/${c}/three`, { day: 9, budget: 25000 }), a = v.foods; assert.equal(a.length, 3); assert.equal(new Set(a.map(f => f.kind)).size, 3); assert.ok(a.every(f => f.pick && f.src === 'gov' && f.address)); v = await x.call(1, 'POST', `rooms/${c}/three`, { day: 9 }); assert.equal(v.foods.length, 3); assert.ok(v.foods.every(f => !a.some(g => g.name === f.name)));
-  v = await x.call(1, 'POST', `rooms/${c}/final`, { id: v.foods[0].id }); assert.equal(v.st, 200, v.error); assert.equal(v.final.name, v.foods[0].name);
+  v = await x.call(1, 'POST', `rooms/${c}/final`, { id: v.foods[0].id }); assert.equal(v.st, 200, v.error); assert.equal(v.final.name, v.foods[0].name); assert.equal(v.final.at, v.foods[0].at); assert.equal(typeof v.final.at, 'string');   // 지도 검색에 쓰는 동네 이름이 확정 뒤에도 그대로
+});
+test('AI 예산: 한도를 넘지 않고, 쓴 만큼만 남고, 실패하면 돌려줌', async () => {
+  const usage = async x => (await x.store.get('spend/total'))?.data;
+  let x = setup({ kind: 'ok', aiBudget: 5, dailyMax: 99 }), c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); assert.equal((await usage(x)).usd, 2); await x.s.runJob(...x.jobs[0], x.ai);
+  let u = await usage(x); assert.ok(Math.abs(u.usd - (10 * 4 + 5 * 20) / 1e6 - .01) < 1e-9); assert.equal(u.n, 1);
+  const rooms = []; for (let i = 0; i < 6; i++) rooms.push(await planned(x)); const st = (await Promise.all(rooms.map(r => x.call(1, 'POST', `rooms/${r}/ai`)))).map(r => r.st); assert.equal(st.filter(s => s === 200).length, 2); assert.equal(st.filter(s => s === 429).length, 4); assert.ok((await usage(x)).usd <= 5);
+  const no = rooms[st.indexOf(429)]; assert.equal((await x.call(1, 'GET', 'rooms/' + no)).ai.left, 0);
+  x = setup({ kind: 'fail' }); c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); await x.s.runJob(...x.jobs[0], x.ai); assert.equal((await usage(x)).usd, 0);
+  x = setup({ kind: 'ok' }); c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); await x.s.runJob(...x.jobs[0], async () => { throw new Error('끊김'); }); assert.equal((await usage(x)).usd, 2);
+  const r = await x.s.handle(new Request('http://t/api/usage')), j = await r.json(); assert.equal(j.쓴_돈_달러, 2); assert.equal(j.한도_달러, 20);
 });

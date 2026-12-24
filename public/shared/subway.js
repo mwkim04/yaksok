@@ -37,20 +37,24 @@ export const lines = r => LN[r] ||= [...G[r].ln.reduce((m, [, label, , ids]) => 
 }, new Map()).values()];
 export const linesAt = (r, n) => lines(r).filter(l => l.parts.some(p => p.includes(n)));
 export const coord = (r, n) => { const s = G[r].st.find(s => s[0] === n); return s && [s[1], s[2]]; };
+// 지도에 그릴 노선 모양: 노선마다 [위도, 경도] 줄
+export const tracks = r => G[r].ln.map(([, , , ids]) => ids.map(i => [G[r].st[i][1], G[r].st[i][2]]));
 export const hasStation = (r, n) => !!net[r]?.idx.has(n);
 export const stName = n => n.endsWith('역') ? n : n.replace(/\(.*\)$/, '') + '역';
 
 // 한 역에서 모든 역까지: Map(역 번호 → {sec, tr})
 function from(r, name) {
   const N = net[r]; if (N.memo.has(name)) return N.memo.get(name);
-  const src = N.idx.get(name), dist = new Array(N.nodes.length).fill(Infinity), tr = new Array(N.nodes.length).fill(0), done = new Set(), q = [];
+  const src = N.idx.get(name), dist = new Array(N.nodes.length).fill(Infinity), tr = new Array(N.nodes.length).fill(0), prev = [], done = new Set(), q = [];
   const push = (d, n) => { let i = q.push([d, n]) - 1; while (i) { const p = (i - 1) >> 1; if (q[p][0] <= q[i][0]) break; [q[p], q[i]] = [q[i], q[p]]; i = p; } };
   const pop = () => { const top = q[0], last = q.pop(); if (q.length) { q[0] = last; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= q.length) break; if (c + 1 < q.length && q[c + 1][0] < q[c][0]) c++; if (q[i][0] <= q[c][0]) break; [q[c], q[i]] = [q[i], q[c]]; i = c; } } return top; };
   for (const n of N.at[src]) { dist[n] = N.nodes[n].wait; push(dist[n], n); }
-  while (q.length) { const [d, n] = pop(); if (done.has(n)) continue; done.add(n); for (const [m, w, t] of N.adj[n]) if (d + w < dist[m]) { dist[m] = d + w; tr[m] = tr[n] + t; push(dist[m], m); } }
-  const out = N.st.map((_, s) => { let b = { sec: Infinity, tr: 0 }; for (const n of N.at[s]) if (dist[n] < b.sec) b = { sec: dist[n], tr: tr[n] }; return b; });
-  out[src] = { sec: 0, tr: 0 }; N.memo.set(name, out); return out;
+  while (q.length) { const [d, n] = pop(); if (done.has(n)) continue; done.add(n); for (const [m, w, t] of N.adj[n]) if (d + w < dist[m]) { dist[m] = d + w; tr[m] = tr[n] + t; prev[m] = n; push(dist[m], m); } }
+  const out = N.st.map((_, s) => { let b = { sec: Infinity, tr: 0 }; for (const n of N.at[s]) if (dist[n] < b.sec) b = { sec: dist[n], tr: tr[n], end: n }; return b; });
+  out[src] = { sec: 0, tr: 0 }; out.prev = prev; N.memo.set(name, out); return out;
 }
+// a에서 b까지 지나는 역들의 [위도, 경도]
+export function route(r, a, b) { if (!hasStation(r, a) || !hasStation(r, b)) return []; const N = net[r], t = from(r, a), l = []; for (let n = t[N.idx.get(b)].end; n !== undefined; n = t.prev[n]) if (l.at(-1) !== N.nodes[n].s) l.push(N.nodes[n].s); return l.reverse().map(i => [N.st[i][1], N.st[i][2]]); }
 export function trip(r, a, b) { const t = from(r, a)[net[r].idx.get(b)]; return { min: Math.round(t.sec / 60), tr: t.tr }; }
 const km = (a, b) => 6371 * Math.hypot((a[1] - b[1]) * Math.PI / 180, (a[2] - b[2]) * Math.PI / 180 * Math.cos(a[1] * Math.PI / 180));
 
