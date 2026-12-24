@@ -6,6 +6,8 @@
   node_bundler = "esbuild"
 [functions.api]
   included_files = ["lib/places/*.json"]
+[functions.find-background]
+  included_files = ["lib/places/*.json"]
 [[headers]]
   for = "/*"
   [headers.values]

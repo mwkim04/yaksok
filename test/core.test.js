@@ -15,3 +15,5 @@ test('장소: 첫 후보는 한 사람만 유난히 멀지 않고, 가장 빠른
   const fast = p.find(x => x.tag.includes('전체 이동시간이 가장 짧은 곳')); assert.ok(p.every(x => x.total >= fast.total)); assert.equal(rankPlaces('seoul', [{ id: 1, loc: '노원' }]).length, 0);
 });
 test('동점 처리', () => { assert.deepEqual(leaders(['a', 'b', 'c'], { a: 2, b: 2, c: 1 }), ['a', 'b']); assert.deepEqual(leaders(['a'], {}), []); });
+
+test('내 위치에서 가장 가까운 역', async () => { const { nearest } = await import('../public/shared/subway.js'); assert.equal(nearest('seoul', 37.5886, 127.0060).n, '한성대입구'); assert.equal(nearest('seoul', 37.4979, 127.0276).n, '강남'); assert.ok(nearest('seoul', 35.1, 129.0).m > 5000); });

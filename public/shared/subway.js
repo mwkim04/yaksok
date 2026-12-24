@@ -73,3 +73,5 @@ export function rankPlaces(r, people, n = 4) {
   const best = Math.min(...got.map(g => g.total));
   return got.map(({ score, ...p }, i) => ({ ...p, tag: [i === 0 && '가장 공평한 곳', p.total === best && '전체 이동시간이 가장 짧은 곳'].filter(Boolean) }));
 }
+// 내 위치에서 가장 가까운 역과 거리(m)
+export function nearest(region, la, lo) { let b = null; for (const n of stations(region)) { const c = coord(region, n); if (!c) continue; const m = Math.hypot((c[0] - la) * 111200, (c[1] - lo) * 111320 * Math.cos(la * Math.PI / 180)); if (!b || m < b.m) b = { n, m: Math.round(m) }; } return b; }
