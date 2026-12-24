@@ -22,7 +22,7 @@ npm test
 - `lib/server.js`: 방, 투표, 확정
 - `lib/places.js`, `lib/match.js`: 정부 자료에서 식당 찾기
 - `lib/naver.js`: 네이버 지역 검색
-- `lib/ai.js`: Claude 웹 검색으로 식당 비교 (기본은 꺼짐, 실제 API로는 아직 시험하지 않음)
+- `lib/ai.js`: Claude Haiku 5.5 웹 검색으로 식당 3곳 조사 (`AI_LIVE=on`과 `ANTHROPIC_API_KEY`가 있을 때만 켜짐. 정한 예산을 넘으면 저절로 멈추고 정부 자료로 추천)
 - `pages/`: 깃허브 페이지용 체험판 만들기
 - `tools/`: 지하철과 식당 자료 만들기
 

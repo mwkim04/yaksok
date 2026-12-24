@@ -100,11 +100,11 @@ test('AI 없이 추천 3곳: 딱 세 곳, 메뉴가 서로 다르고, 다시 누
 });
 test('AI 예산: 한도를 넘지 않고, 쓴 만큼만 남고, 실패하면 돌려줌', async () => {
   const usage = async x => (await x.store.get('spend/total'))?.data;
-  let x = setup({ kind: 'ok', aiBudget: 5, dailyMax: 99 }), c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); assert.equal((await usage(x)).usd, 2); await x.s.runJob(...x.jobs[0], x.ai);
+  let x = setup({ kind: 'ok', aiBudget: 5, aiHold: 2, dailyMax: 99 }), c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); assert.equal((await usage(x)).usd, 2); await x.s.runJob(...x.jobs[0], x.ai);
   let u = await usage(x); assert.ok(Math.abs(u.usd - (10 * 4 + 5 * 20) / 1e6 - .01) < 1e-9); assert.equal(u.n, 1);
   const rooms = []; for (let i = 0; i < 6; i++) rooms.push(await planned(x)); const st = (await Promise.all(rooms.map(r => x.call(1, 'POST', `rooms/${r}/ai`)))).map(r => r.st); assert.equal(st.filter(s => s === 200).length, 2); assert.equal(st.filter(s => s === 429).length, 4); assert.ok((await usage(x)).usd <= 5);
   const no = rooms[st.indexOf(429)]; assert.equal((await x.call(1, 'GET', 'rooms/' + no)).ai.left, 0);
   x = setup({ kind: 'fail' }); c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); await x.s.runJob(...x.jobs[0], x.ai); assert.equal((await usage(x)).usd, 0);
-  x = setup({ kind: 'ok' }); c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); await x.s.runJob(...x.jobs[0], async () => { throw new Error('끊김'); }); assert.equal((await usage(x)).usd, 2);
-  const r = await x.s.handle(new Request('http://t/api/usage')), j = await r.json(); assert.equal(j.쓴_돈_달러, 2); assert.equal(j.한도_달러, 20);
+  x = setup({ kind: 'ok' }); c = await planned(x); await x.call(1, 'POST', `rooms/${c}/ai`); await x.s.runJob(...x.jobs[0], async () => { throw new Error('끊김'); }); assert.equal((await usage(x)).usd, .5);
+  const r = await x.s.handle(new Request('http://t/api/usage')), j = await r.json(); assert.equal(j.쓴_돈_달러, .5); assert.equal(j.한도_달러, 20);
 });
