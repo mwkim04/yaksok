@@ -1,0 +1,71 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { makeServer } from '../lib/server.js'; import { memStore } from '../lib/store.js'; import { fakeAi, fakeClient } from './fake-ai.js'; import { makeAi } from '../lib/ai.js'; import { fakeNaver } from './fake-naver.js';
+const T0 = Date.UTC(2026, 11, 24, 3), tok = n => ('tok' + n).padEnd(32, 'x');
+function setup({ kind, delay = 0, ...o } = {}) {
+  let t = T0; const store = memStore(delay), jobs = []; const ai = kind && fakeAi(kind);
+  const s = makeServer({ store, mode: kind ? 'live' : 'basic', now: () => t, kick: async (c, j) => { jobs.push([c, j]); }, ...o });
+  const call = async (n, m, p, body, h = {}) => { const r = await s.handle(new Request('http://x/api/' + p, { method: m, headers: { authorization: 'Bearer ' + tok(n), ...h }, body: m === 'POST' ? JSON.stringify(body || {}) : undefined })); return { st: r.status, ...(await r.json()) }; };
+  return { s, store, call, jobs, ai, go: d => { t += d; } };
+}
+const room = async (x, n = 3, o = {}) => { const r = await x.call(1, 'POST', 'rooms', { nick: '가', month: [2027, 1], ...o }); for (let i = 2; i <= n; i++) assert.equal((await x.call(i, 'POST', `rooms/${r.code}/join`, { nick: '나'.repeat(i) })).st, 200); return r.code; };
+const planned = async (x, n = 2) => { const c = await room(x, n); for (let i = 1; i <= n; i++) await x.call(i, 'POST', `rooms/${c}/me`, { d: { 9: 'ok' }, f: i === 1 ? ['새우'] : [], loc: i === 1 ? '노원' : '사당' }); const v = await x.call(1, 'GET', 'rooms/' + c); const p = await x.call(1, 'POST', `rooms/${c}/plan`, { day: 9, place: v.places[0].n, menus: [v.menus[0].n], time: '18:30', budget: 20000, cond: ['주차'] }); assert.equal(p.st, 200, p.error); return c; };
+
+test('여덟 명이 동시에 들어오고 저장해도 하나도 안 사라짐', async () => {
+  const x = setup({ delay: 4 }), c = await room(x, 1);
+  const j = await Promise.all([2, 3, 4, 5, 6, 7, 8].map(i => x.call(i, 'POST', `rooms/${c}/join`, { nick: 'n' + i }))); assert.ok(j.every(r => r.st === 200), JSON.stringify(j.map(r => r.error)));
+  await Promise.all([1, 2, 3, 4, 5, 6, 7, 8].map(i => x.call(i, 'POST', `rooms/${c}/me`, { d: { 9: 'ok', [i + 9]: 'no' } })));
+  const v = await x.call(1, 'GET', 'rooms/' + c); assert.equal(v.members.length, 8); assert.deepEqual(v.tally[9], [8, 0]); assert.equal(v.days[0].all, true);
+  assert.equal((await x.call(9, 'POST', `rooms/${c}/join`, { nick: '아홉' })).code, 'full');
+});
+test('같은 이름은 거절, 같은 기기는 다시 들어와도 한 명', async () => { const x = setup(), c = await room(x, 2); assert.equal((await x.call(3, 'POST', `rooms/${c}/join`, { nick: '가' })).code, 'dupname'); await x.call(2, 'POST', `rooms/${c}/join`, { nick: '딴이름' }); assert.equal((await x.call(1, 'GET', 'rooms/' + c)).members.length, 2); });
+test('남의 음식·역·비밀번호는 응답에 없음', async () => {
+  const x = setup(), c = await room(x, 3); await x.call(2, 'POST', `rooms/${c}/me`, { f: ['땅콩'], etc: '키위', loc: '강남' }); const v = await x.call(1, 'GET', 'rooms/' + c), s = JSON.stringify(v);
+  assert.deepEqual(v.bad, ['땅콩']); assert.ok(!s.includes('tok')); assert.ok(!JSON.stringify(v.members).includes('땅콩')); assert.ok(!s.includes('강남')); assert.equal((await x.call(5, 'GET', 'rooms/' + c)).members, undefined);
+});
+test('역은 바로 고르고 지울 수 있고, 건너뛰어도 체크는 끝난 것으로 셈', async () => { const x = setup(), c = await room(x, 1), me = b => x.call(1, 'POST', `rooms/${c}/me`, b); let v = await me({ loc: '강남' }); assert.equal(v.me.loc, '강남'); assert.equal(v.members[0].loc, true); v = await me({ loc: '' }); assert.equal(v.me.loc, ''); assert.equal(v.members[0].loc, false); v = await me({ loc: '', done: 'loc' }); assert.equal(v.members[0].loc, true); assert.equal((await me({ loc: '없는역' })).st, 400); v = await me({ loc: '강남', done: ['food', 'loc'] }); assert.equal(v.members[0].food && v.members[0].loc, true); });
+test('이상한 입력은 거름', async () => {
+  const x = setup(), c = await room(x, 1); const v = await x.call(1, 'POST', `rooms/${c}/me`, { d: { 99: 'ok', 5: 'zzz', 6: 'ok', __proto__: 1 }, f: ['없는것', '새우'], l: 'x', etc: '<b>' + 'ㅋ'.repeat(99) }); assert.deepEqual(v.me.d, { 6: 'ok' }); assert.deepEqual(v.me.f, ['새우']); assert.ok(v.me.etc.length <= 40 && !v.me.etc.includes('<'));
+  assert.equal((await x.call(1, 'POST', `rooms/${c}/food`, { name: 'a', url: 'javascript:alert(1)' })).st, 400); assert.equal((await x.call(1, 'POST', `rooms/${c}/__proto__`, {})).st, 404); assert.equal((await x.call(1, 'GET', 'rooms/ZZZZZZ')).code, 'noroom'); assert.equal((await x.call(1, 'POST', 'rooms', { nick: '가', month: [2020, 1] })).st, 400);
+  assert.equal((await x.call(1, 'POST', `rooms/${c}/me`, {}, { origin: 'http://evil.com' })).st, 403);
+});
+test('방장만 확정·내보내기, 내보내면 표도 빠짐', async () => {
+  const x = setup(), c = await room(x, 3); await x.call(2, 'POST', `rooms/${c}/me`, { d: { 9: 'ok' } }); await x.call(2, 'POST', `rooms/${c}/vote`, { kind: 'date', id: '9', on: true }); let v = await x.call(1, 'GET', 'rooms/' + c); assert.equal(v.votes.date[9], 1); const two = v.members[1].id;
+  for (const p of ['plan', 'find', 'final']) assert.equal((await x.call(2, 'POST', `rooms/${c}/${p}`, {})).st, 403); assert.equal((await x.call(2, 'POST', `rooms/${c}`, { kick: v.members[2].id })).st, 403);
+  v = await x.call(1, 'POST', `rooms/${c}`, { kick: two }); assert.equal(v.members.length, 2); assert.deepEqual(v.votes.date, {}); assert.equal((await x.call(2, 'POST', `rooms/${c}/me`, {})).code, 'notmember');
+});
+test('방장이 나가면 다음 사람이 방장, 모두 나가면 방 삭제', async () => { const x = setup(), c = await room(x, 2); await x.call(1, 'POST', `rooms/${c}`, { leave: true }); assert.equal((await x.call(2, 'GET', 'rooms/' + c)).me.host, true); await x.call(2, 'POST', `rooms/${c}`, { leave: true }); assert.equal((await x.call(2, 'GET', 'rooms/' + c)).st, 404); });
+test('실제 식당: 처음부터 최종까지, 표 받은 곳은 남고 나머지만 바뀜', async () => {
+  const x = setup(), c = await planned(x); assert.equal((await x.call(1, 'POST', `rooms/${c}/ai`)).st, 409);
+  let v = await x.call(1, 'POST', `rooms/${c}/find`); assert.equal(v.st, 200, v.error); assert.ok(v.foods.length >= 3); assert.ok(v.foods.every(f => f.src === 'gov' && f.address && f.m <= 900 && !f.name.includes('예시'))); assert.equal(x.jobs.length, 0);
+  const keep = v.foods[1], old = v.foods.filter(f => f !== keep).map(f => f.name); await x.call(2, 'POST', `rooms/${c}/vote`, { kind: 'food', id: keep.id, on: true });
+  v = await x.call(2, 'POST', `rooms/${c}/food`, { name: '우리가 아는 집', url: '여기 https://example.com/a' }); const f = v.foods.at(-1); assert.equal(v.votes.food[f.id], 1); assert.equal(f.url, 'https://example.com/a');
+  v = await x.call(1, 'POST', `rooms/${c}/find`); assert.ok(v.foods.some(f => f.id === keep.id)); assert.equal(v.votes.food[keep.id], 1); assert.ok(v.foods.some(y => y.id === f.id)); if (v.found.more) assert.ok(!v.foods.some(f => old.includes(f.name)));
+  await x.call(1, 'POST', `rooms/${c}/vote`, { kind: 'food', id: f.id, on: true }); v = await x.call(1, 'POST', `rooms/${c}/final`, { id: f.id }); assert.equal(v.final.votes, 2); assert.equal((await x.call(2, 'POST', `rooms/${c}/vote`, { kind: 'food', id: f.id, on: false })).st, 409); assert.equal((await x.call(1, 'POST', `rooms/${c}/find`)).st, 409);
+});
+test('네이버: 결과는 저장 안 함, 골라 올린 것만 저장, 21일 뒤 삭제, 거짓 항목 거절', async () => {
+  const calls = [], x = setup({ naver: fakeNaver(calls) }), c = await room(x, 2, { month: [2027, 2] }); await x.call(1, 'POST', `rooms/${c}/me`, { d: { 9: 'ok' } }); let v = await x.call(1, 'GET', 'rooms/' + c); assert.equal(v.naver, true); assert.equal((await x.call(1, 'GET', `rooms/${c}/naver`)).st, 409);
+  v = await x.call(1, 'POST', `rooms/${c}/plan`, { day: 9, place: '혜화', menus: [v.menus[0].n] }); assert.equal(v.st, 200, v.error); const n = await x.call(2, 'GET', `rooms/${c}/naver`); assert.equal(n.lists[0].items.length, 5); assert.equal((await x.call(9, 'GET', `rooms/${c}/naver`)).st, 403);
+  const raw = async () => JSON.stringify((await x.store.get('room/' + c)).data); assert.ok(!(await raw()).includes('가짜')); assert.ok(calls.every(q => q.startsWith('혜화역 ')));
+  const it = n.lists[0].items[1], body = { menu: n.lists[0].menu, name: it.name, address: it.address }; assert.equal((await x.call(2, 'POST', `rooms/${c}/pick`, { ...body, name: '지어낸 집' })).st, 409);
+  await x.call(2, 'POST', `rooms/${c}/pick`, body); v = await x.call(1, 'POST', `rooms/${c}/pick`, body); assert.equal(v.foods.length, 1); assert.equal(v.votes.food[v.foods[0].id], 2); assert.ok(!(await raw()).includes('첫째집'));
+  v = await x.call(1, 'POST', `rooms/${c}/find`); assert.ok(v.foods.some(f => f.src === 'gov') && v.foods.some(f => f.src === 'naver')); v = await x.call(1, 'POST', `rooms/${c}/final`, { id: v.foods.find(f => f.src === 'naver').id }); assert.equal(v.final.name, it.name);
+  x.go(22 * 864e5); v = await x.call(1, 'GET', 'rooms/' + c); assert.equal(v.final, null); assert.equal(v.expired, true); await x.s.purge(); assert.ok(!(await raw()).includes('가짜'));
+});
+test('뺀 식당은 그 방에서 다시 안 나옴', async () => { const x = setup(), c = await planned(x); let v = await x.call(1, 'POST', `rooms/${c}/find`); const g = v.foods[0]; assert.equal((await x.call(2, 'POST', `rooms/${c}/food`, { remove: g.id })).foods.length, v.foods.length); await x.call(1, 'POST', `rooms/${c}/food`, { remove: g.id }); for (let i = 0; i < 12; i++) { v = await x.call(1, 'POST', `rooms/${c}/find`); assert.ok(!v.foods.some(f => f.name === g.name)); } });
+test('확정 뒤에 못 먹는 음식이 추가되면 알려 줌', async () => { const x = setup(), c = await planned(x); const v0 = await x.call(1, 'GET', 'rooms/' + c); const { MENU } = await import('../public/shared/menu.js'); const t = MENU.find(m => m.n === v0.plan.menus[0]).t[0]; const v = await x.call(2, 'POST', `rooms/${c}/me`, { f: [t], d: { 9: 'no' } }); assert.equal(v.planOld.length, 2); });
+test('AI 연결: 검색에 없던 출처·없는 메뉴·중복은 버림, 이름과 역은 안 보냄', async () => {
+  const calls = [], ai = makeAi({ client: fakeClient('ok', calls) }), x = setup({ kind: 'ok' }), c = await planned(x); await x.call(2, 'POST', `rooms/${c}/me`, { etc: '키위' }); let v = await x.call(1, 'POST', `rooms/${c}/ai`); assert.equal(v.ai.status, 'queued'); assert.equal((await x.call(1, 'POST', `rooms/${c}/ai`)).st, 409);
+  await x.s.runJob(...x.jobs[0], ai); v = await x.call(1, 'GET', 'rooms/' + c); assert.equal(v.ai.status, 'done'); assert.equal(v.foods.length, 3); assert.ok(v.foods.every(f => f.sources.length && f.sources.every(s => s.url.startsWith('https://blog.example.com/')))); assert.equal(v.ai.left, 2);
+  const p = calls[0].messages[0].content; assert.ok(p.includes('키위') && p.includes('새우')); assert.ok(!p.includes('노원') && !p.includes('나나')); await assert.rejects(x.s.runJob(...x.jobs[0], ai)); assert.equal(calls.length, 1); await assert.rejects(x.s.runJob(c, undefined, ai));
+});
+test('AI 이어하기(pause)와 실패·거절·빈 결과', async () => {
+  for (const [k, st] of [['pause', 'done'], ['fail', 'error'], ['refusal', 'error'], ['empty', 'empty']]) { const x = setup({ kind: k }), c = await planned(x); await x.call(1, 'POST', `rooms/${c}/food`, { name: '직접' }); await x.call(1, 'POST', `rooms/${c}/ai`); await x.s.runJob(...x.jobs[0], x.ai); const v = await x.call(1, 'GET', 'rooms/' + c); assert.equal(v.ai.status, st, k); assert.ok(v.foods.some(f => f.name === '직접')); if (st === 'error') assert.ok(v.ai.msg); }
+});
+test('AI 횟수 제한과 멈춘 검색 풀기', async () => {
+  const x = setup({ kind: 'ok', dailyMax: 4 }), c = await planned(x); for (let i = 0; i < 3; i++) { assert.equal((await x.call(1, 'POST', `rooms/${c}/ai`)).st, 200); x.go(6 * 60e3); assert.equal((await x.call(1, 'GET', 'rooms/' + c)).ai.status, 'error'); } assert.equal((await x.call(1, 'POST', `rooms/${c}/ai`)).st, 429);
+  const d = await planned(x); assert.equal((await x.call(1, 'POST', `rooms/${d}/ai`)).st, 200); x.go(6 * 60e3); assert.equal((await x.call(1, 'POST', `rooms/${d}/ai`)).st, 429);
+});
+test('기간이 지난 방은 안 열리고 지워짐', async () => { const x = setup(), c = await room(x, 1); x.go(50 * 864e5); assert.equal((await x.call(1, 'GET', 'rooms/' + c)).st, 404); assert.equal(await x.s.purge(), 1); });
+test('예시 방은 가상 인원으로 바로 결과가 나옴', async () => { const x = setup(); for (const region of ['seoul', 'daegu']) { const r = await x.call(1, 'POST', 'rooms', { nick: '나', month: [2027, 1], sample: true, region }); assert.equal(r.members.length, 5); assert.ok(r.days.length && r.places.length >= 3 && r.menus.length === 4); } });
+test('메뉴 다시 뽑기: 표 받은 메뉴는 남고 나머지는 바뀜', async () => { const x = setup(), c = await room(x, 1); let v = await x.call(1, 'GET', 'rooms/' + c); const [a, b] = v.menus.map(m => m.n); await x.call(1, 'POST', `rooms/${c}/vote`, { kind: 'menu', id: a, on: true }); v = await x.call(1, 'POST', `rooms/${c}/reroll`); const n = v.menus.map(m => m.n); assert.ok(n.includes(a) && !n.includes(b) && n.length === 4); });
+test('네이버: 결과가 없으면 넓은 말로 한 번 더 찾고, 쓴 검색어를 알려 줌', async () => { const x = setup({ naver: async q => q.endsWith(' 브런치') ? [{ name: 'ㄱ', cat: '양식', address: '주소', link: '' }] : [] }), c = await planned(x); const d = (await x.store.get('room/' + c)); d.data.plan.menus = ['감자 수프']; await x.store.set('room/' + c, d.data, { onlyIfMatch: d.etag }); const n = await x.call(2, 'GET', `rooms/${c}/naver`); assert.ok(n.lists[0].query.endsWith('브런치')); assert.equal((await x.call(2, 'POST', `rooms/${c}/pick`, { menu: '감자 수프', name: 'ㄱ', address: '주소' })).foods[0].kind, '감자 수프'); });

@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>만든 방법과 한계 | 약속 메뉴 합의기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffd43b">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&display=swap"><link rel="stylesheet" href="style.css">
+</head><body><main class="doc" style="max-width:760px">
+<p><a href="./">‹ 약속 메뉴 합의기로 돌아가기</a></p>
+<h1>만든 방법과 한계</h1>
+<p><b>AI 도움으로 제작했어요.</b> 아이디어와 첫 시안, 규칙은 개강함 팀이 정했고, 코드와 문구는 Claude와 함께 만들었어요.</p>
+<div class="sheet"><h2>왜 만들었나요</h2><p>단톡방에서 약속을 잡으면 날짜, 못 먹는 음식, 만날 곳 이야기가 섞여서 쉽게 안 끝나요. 못 먹는 음식을 말하기 어려워하는 사람도 있고, 늘 멀리서 오는 사람도 있어요. 그래서 각자 조용히 체크만 하면 후보가 나오게 했어요.</p>
+<h2>쓰는 순서</h2><ol><li>한 명이 방을 만들고 링크를 보내요.</li><li>각자 되는 날, 못 먹는 음식, 출발역을 체크해요.</li><li>날짜, 만날 곳, 메뉴 후보에 투표하고 방장이 확정해요.</li><li>만날 곳 근처의 실제 식당을 찾아 투표하고 방장이 확정해요.</li><li>정해진 내용을 단톡방에 보내요.</li></ol>
+<h2>누가 무엇을 하나요</h2><div class="scroll"><table>
+<tr><th>코드</th><td>모두 되는 날, 못 먹는 재료가 든 메뉴 빼기, 역마다 걸리는 시간과 공평한 순서를 계산해요. 정부 자료에서 역 900m 안의 식당을 찾아 정부나 시·구청이 고른 집을 앞에 놓아요. 네이버 검색 결과는 받은 순서 그대로 따로 보여 줘요.</td></tr>
+<tr><th>AI (Claude)</th><td>방장이 “AI에게 후기 비교 맡기기”를 누르면 웹에서 후기를 비교해 식당 최대 5곳을 이유와 출처를 붙여 추천해요. 검색 결과에 없던 출처나 출처가 없는 식당은 코드가 걸러요. 돈이 드는 기능이라 꺼져 있을 때는 버튼이 보이지 않아요.</td></tr>
+<tr><th>사람</th><td>투표하고, 방장이 마지막으로 확정해요. AI가 대신 예약하거나 결제하지 않아요.</td></tr></table>
+<h2>꼭 알아 두세요</h2><ul>
+<li><b>알레르기 판단에 쓰지 마세요.</b> 메뉴 150개의 재료표는 흔한 조리법으로 만든 예시예요. 가게마다 재료가 달라요.</li>
+<li><b>이동시간은 예상이에요.</b> 1~8호선의 역 사이와 환승 시간은 서울교통공사 공개 자료를 썼고, 다른 노선과 열차를 기다리는 시간은 추정했어요. 급행, 막차, GTX, 버스, 걷는 시간은 넣지 않았어요.</li>
+<li><b>네이버 검색 결과는 네이버가 준 그대로예요.</b> 카페·블로그 리뷰가 많은 순서이고, 못 먹는 음식은 걸러지지 않아요. 결과는 저장하지 않고, 투표 후보로 올린 식당 정보만 21일 뒤에 지워요.</li>
+<li><b>정부 자료 식당도 실제 가게예요. 다만 후기 순서는 아니에요.</b> 정부 상가 목록(2026년 9월)에 있는 가게이고, 서울은 영업 신고가 살아 있는지도 맞춰 봤어요. 그래도 최근에 문을 닫았거나 이름이 바뀐 곳이 섞일 수 있어요. 카드의 지도 링크로 후기와 영업시간을 확인하세요.</li>
+<li><b>가격은 착한가격업소만 나와요.</b> 정부에 신고된 2026년 9월 가격이에요. 다른 곳은 가격을 알 수 없어서 적지 않아요. 예산을 정해도 가격을 모르는 집은 걸러지지 않아요.</li></ul>
+<h2>내 정보는 어떻게 되나요</h2><ul>
+<li>가입, 전화번호, 집 주소를 묻지 않아요. 이름은 별명이어도 돼요.</li>
+<li>방 사람에게 보이는 것: 이름, 체크를 마쳤는지, 합친 날짜와 못 먹는 음식 목록, 내 예상 이동시간, 표 수, 내가 직접 추가한 식당.</li>
+<li>보이지 않는 것: 누가 무엇을 못 먹는지, 고른 역 이름. 인원이 적으면 짐작할 수는 있어요.</li>
+<li>AI에게 보내는 것: 장소, 날짜, 인원, 메뉴, 예산, 조건, 못 먹는 음식. 이름과 출발역은 보내지 않아요.</li>
+<li>방은 약속 달이 끝나고 7일 뒤에 지워져요. “방 나가기”를 누르면 내 체크와 표가 바로 지워져요.</li></ul>
+<h2>자료 출처</h2><ul>
+<li>1~8호선 역 사이 소요시간: 서울교통공사, 서울 열린데이터광장 <a href="https://data.seoul.go.kr/dataList/OA-12034/S/1/datasetView.do" target="_blank" rel="noopener noreferrer">OA-12034</a> (공공누리 제1유형)</li>
+<li>환승 소요시간: 서울교통공사, 서울 열린데이터광장 <a href="https://data.seoul.go.kr/dataList/OA-13290/S/1/datasetView.do" target="_blank" rel="noopener noreferrer">OA-13290</a></li>
+<li>네이버 검색 결과: NAVER API HUB 지역 검색</li>
+<li>정부 자료 식당 이름, 업종, 주소, 위치: 소상공인시장진흥공단 <a href="https://www.data.go.kr/data/15083033/fileData.do" target="_blank" rel="noopener noreferrer">상가(상권)정보</a></li>
+<li>서울 식당 영업·폐업 확인: 서울 열린데이터광장 <a href="https://data.seoul.go.kr/dataList/OA-16094/S/1/datasetView.do" target="_blank" rel="noopener noreferrer">일반음식점 인허가 정보</a></li>
+<li>착한가격업소와 가격: 행정안전부 <a href="https://www.data.go.kr/data/3045247/fileData.do" target="_blank" rel="noopener noreferrer">착한가격업소 현황</a></li>
+<li>백년가게: 소상공인시장진흥공단 <a href="https://www.data.go.kr/data/15132695/fileData.do" target="_blank" rel="noopener noreferrer">백년가게 지정리스트</a></li>
+<li>모범음식점과 구청 추천: 서울 자치구(서울 열린데이터광장), 경기·인천·대구 시군구(공공데이터포털)</li>
+<li>역 위치: <a href="https://www.wikidata.org" target="_blank" rel="noopener noreferrer">위키데이터</a> (CC0)</li><li>글꼴: Do Hyeon, IBM Plex Sans KR (Google Fonts)</li><li>네이버™는 NAVER®의 등록상표예요. 이 앱은 네이버와 관계없는 학생 작품이에요.</li></ul>
+</div><footer>AI 도움으로 제작 · 개강함</footer></main></body></html>

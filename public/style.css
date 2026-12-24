@@ -1,0 +1,96 @@
+:root{color-scheme:light dark;--bg:light-dark(#ffd43b,#2b1220);--ink:light-dark(#2b1220,#fff3cf);--card:light-dark(#fff,#3d1c2e);--pop:light-dark(#fff,#3d1c2e);--line:light-dark(#2b12201f,#fff3cf2b);--tint:light-dark(#fff6d6,#4d2739);--sub:light-dark(#6b4f5c,#d9c2b0);--red:light-dark(#d9331c,#ff7a5c);--deep:light-dark(#9c2110,#b8452c);--onred:light-dark(#fff,#2b1220);--ok:light-dark(#12695a,#7fdcc4);--onok:light-dark(#fff,#2b1220);--gold:#f0a81e;--table:light-dark(#c9793a,#8a4d2a);--rim:light-dark(#a85f28,#6b3a1f)}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;word-break:keep-all;overflow-wrap:anywhere;overflow-x:clip}
+h1,h2,h3,.do{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.15;margin:0}
+h2{font-size:30px}h3{font-size:22px}p{margin:8px 0}a{color:inherit;text-underline-offset:3px}
+small,.note{font-size:14px;color:var(--sub)}[hidden]{display:none!important}.err{color:var(--red);font-weight:600}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer;font-weight:600;min-height:46px;border-radius:14px;border:0;background:var(--tint);padding:8px 16px;touch-action:manipulation}
+input,select{width:100%;min-height:50px;border-radius:14px;border:2px solid var(--ink);background:var(--card);padding:8px 14px}
+button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.main{background:var(--red);color:var(--onred);box-shadow:0 5px 0 var(--deep);min-height:54px;font-size:17px;transition:transform .08s,box-shadow .08s}
+.main:active:not(:disabled){transform:translateY(4px);box-shadow:0 1px 0 var(--deep)}
+.wide{width:100%}.mt{margin-top:20px}.link{background:none;text-decoration:underline;text-underline-offset:3px;padding:8px 4px;font-weight:400}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.grow{flex:1 1 130px}
+label,.lab{display:block;font-weight:600;margin:16px 0 6px}
+footer{font-size:14px;text-align:center;padding:20px 0 4px;color:var(--sub)}
+main{max-width:1120px;margin:auto}
+
+/* 식탁이 있는 무대 */
+.stage{padding:14px 18px 0;text-align:center}.stage svg{display:block;width:100%;max-width:300px;margin:0 auto;overflow:visible;transition:max-width .5s cubic-bezier(.3,1.3,.5,1)}
+.stage svg text{font-family:"IBM Plex Sans KR",sans-serif;font-weight:600;text-anchor:middle}.stage svg .boom{font-family:"Do Hyeon",sans-serif;font-weight:400}
+.stage.open svg{max-width:290px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}.top h1{font-size:26px}.top button{background:var(--card);flex:none}
+.say{font-size:25px;margin:2px 0 0}.stage .note{color:var(--ink);margin:4px 0 0}
+.ticket{position:relative;background:#fff;color:#2b1220;border-radius:16px;padding:18px 22px 16px;margin:14px auto 6px;max-width:440px;box-shadow:0 8px 0 #2b122026;text-align:center}
+.ticket::before,.ticket::after{content:"";position:absolute;top:50%;width:26px;height:26px;margin-top:-13px;border-radius:50%;background:var(--bg)}.ticket::before{left:-13px}.ticket::after{right:-13px}
+.ticket p{margin:0}.ticket .d{font-size:23px}.ticket .m{font-size:clamp(30px,9vw,42px);color:#d9331c;margin:6px 0 4px}.ticket small{color:#6b4f5c;display:block}
+.ticket .go{display:flex;flex-wrap:wrap;gap:4px 16px;justify-content:center;border-top:2px dashed #2b122033;margin-top:12px;padding-top:6px}.ticket .go a{min-height:40px;display:inline-flex;align-items:center;font-weight:600}
+.ticket button{background:#ffe48a;color:#2b1220;margin-top:6px}.ticket .link{background:none}.ticket .main{background:#d9331c;color:#fff;box-shadow:0 5px 0 #9c2110;margin:8px 0 6px}
+.ticket.in{animation:tk .5s cubic-bezier(.3,1.5,.5,1)}@keyframes tk{from{transform:translateY(90px) scale(.2) rotate(-8deg);opacity:0}}
+
+/* 시트와 단계 */
+.sheet{background:var(--card);border-radius:28px 28px 0 0;padding:22px 18px 110px;margin-top:16px;min-height:50vh;position:relative}
+.sec{padding:26px 0 0;margin-top:26px;border-top:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--ink);color:var(--bg);padding:6px 6px calc(6px + env(safe-area-inset-bottom))}
+nav button{background:none;padding:6px 2px;border-radius:12px;min-height:50px;font-weight:400;line-height:1.2;position:relative}nav button[aria-current=step]{background:var(--bg);color:var(--ink);font-weight:600}
+nav button.done::after{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gold);margin-left:4px;vertical-align:2px}nav button[aria-current=step].done::after{background:var(--red)}
+#save{position:absolute;top:6px;right:20px;font-size:13px;margin:0;color:var(--sub)}#save.err{color:var(--red)}
+
+/* 달력 */
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px 2px;margin:14px 0 6px;text-align:center}
+.cal .wd{min-height:36px;padding:0;background:none;font-weight:400;font-size:14px;color:var(--sub)}
+.cal .day{padding:0;aspect-ratio:1;min-height:0;max-height:60px;max-width:60px;width:100%;margin:auto;border-radius:50%;background:none;font-size:17px;line-height:1.1}
+.cal .day:disabled{opacity:.3}.cal .day small{display:block;font-size:12px;line-height:1;color:inherit}
+.cal .ok{background:var(--ok);color:var(--onok)}.cal .no{background:var(--red);color:var(--onred)}
+.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--tint);border-radius:16px;padding:4px;margin-top:14px}.seg button{background:none}.seg button[aria-pressed=true].o{background:var(--ok);color:var(--onok)}.seg button[aria-pressed=true].x{background:var(--red);color:var(--onred)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.chips button{font-weight:400;border-radius:23px}
+.chips button[aria-pressed=true]{background:var(--red);color:var(--onred);font-weight:600}.like button[aria-pressed=true]{background:var(--ok);color:var(--onok)}
+
+/* 투표 */
+.opt{display:grid;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 12px;align-items:center;width:100%;text-align:left;background:none;border-radius:0;border-bottom:1px solid var(--line);padding:14px 0;font-weight:400}
+.opt:disabled{opacity:1}.opt b{font:400 21px/1.2 "Do Hyeon","IBM Plex Sans KR",sans-serif}
+.tok{width:32px;height:32px;border-radius:50%;border:2px solid var(--ink);background:var(--card);display:grid;place-items:center;font-size:17px;line-height:1;box-shadow:inset 0 0 0 4px var(--card),inset 0 0 0 5px var(--line)}
+[aria-pressed=true]>.tok,[aria-pressed=true]>.hd>.tok{background:var(--red);border-color:var(--red);color:var(--onred);box-shadow:none}[aria-pressed=true]>.tok::after,[aria-pressed=true]>.hd>.tok::after{content:"✓"}
+.vt{font-weight:600;white-space:nowrap;text-align:right}.vt{font-size:15px;display:flex;align-items:center;gap:6px}.tk{display:flex}.vt i{width:12px;height:12px;border-radius:50%;background:var(--gold);border:1.5px solid var(--ink)}.vt i+i{margin-left:-5px}
+.opt .sub{grid-column:2/4;font-size:15px}
+.av{display:flex;gap:4px;margin:5px 0 3px}.av i{width:13px;height:13px;border-radius:50%;border:2px dashed var(--sub)}.av .y{background:var(--ok);border:2px solid var(--ok)}.av .n{background:var(--red);border:2px solid var(--red)}
+.ax{display:block;position:relative;height:16px;margin:10px 8px 6px 8px}.ax::before{content:"";position:absolute;left:-8px;right:-8px;top:7px;height:2px;background:var(--line)}.ax u{position:absolute;top:6px;height:4px;border-radius:2px;background:var(--gold)}.ax i{position:absolute;top:0;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:#fff;border:2px solid #2b1220}.ax .me{background:var(--red)}
+.tag{display:inline-block;background:var(--ok);color:var(--onok);border-radius:6px;padding:1px 8px;font-size:13px;font-weight:600;margin:3px 5px 2px 0}.tag.demo{background:var(--bg);color:var(--ink)}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}.tile{text-align:left;padding:14px;border-radius:18px;font-weight:400;min-height:112px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;box-shadow:inset 0 0 0 2px transparent}.tile b{font:400 23px/1.15 "Do Hyeon","IBM Plex Sans KR",sans-serif}.tile[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--red)}.tile .hd{display:flex;justify-content:space-between;align-items:center}.tile:disabled{opacity:1}
+.pad{background:var(--tint);border-radius:22px;padding:20px 16px 22px;margin-top:32px}.pad button:not(.main):not([aria-pressed=true]){background:var(--card)}
+#tab h3{font-size:26px}#tab .sec{border:0;padding:0;margin-top:44px}.acts{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:12px}.acts button{padding:8px 24px;min-height:50px}.acts .card{background:var(--card)}
+details.more>summary{cursor:pointer;font-weight:600;min-height:44px;padding:10px 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:0 16px}
+
+/* 식당 */
+.food{padding:20px 0;border-bottom:1px solid var(--line)}.food .hd{display:flex;justify-content:space-between;gap:12px;align-items:flex-start}.food h3{font-size:25px}.food dl{display:grid;grid-template-columns:auto 1fr;gap:2px 14px;margin:10px 0;font-size:15px}.food dt{color:var(--sub)}.food dd{margin:0}
+.food.won{background:var(--tint);border-radius:18px;padding:18px 16px;border:0}
+.maps{display:flex;flex-wrap:wrap;gap:0 18px;font-size:15px}.maps a{min-height:42px;display:inline-flex;align-items:center;font-weight:600}
+.src{font-size:14px;margin:4px 0;padding-left:18px}.vb{display:inline-flex;align-items:center;gap:10px;justify-content:center}.vb .tok{width:26px;height:26px;font-size:14px}
+.spin{display:inline-block;width:18px;height:18px;border:3px solid var(--line);border-top-color:var(--red);border-radius:50%;animation:s 1s linear infinite;vertical-align:-3px;margin-right:8px}@keyframes s{to{transform:rotate(1turn)}}
+
+.mine-list button{display:flex;justify-content:space-between;width:100%;text-align:left;background:none;border-bottom:1px solid var(--line);border-radius:0;padding:12px 0}
+dialog{border:0;border-radius:24px;padding:20px 18px;width:min(460px,calc(100vw - 28px));max-height:86vh;background:var(--card);color:var(--ink)}dialog::backdrop{background:#2b1220b3}
+.who{list-style:none;padding:0;margin:12px 0}.who li{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--line);min-height:52px;font-size:15px}.who button{min-height:40px;font-weight:400}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;width:max-content;max-width:min(92vw,460px);z-index:9;font-weight:600}
+#hero h1{font-size:clamp(42px,12.5vw,64px)}#hero .lead{max-width:22em;margin:8px auto 0}
+
+/* 넓은 화면: 왼쪽 식탁, 오른쪽 시트 */
+@media(min-width:900px){.app{display:grid;grid-template-columns:minmax(0,420px) minmax(0,1fr);gap:0 36px;padding:20px 24px 40px;align-items:start}.stage{position:sticky;top:20px;padding:10px 0}.stage svg{max-width:400px}.stage.open svg{max-width:340px}.sheet{border-radius:28px;padding:24px 28px 32px;margin-top:0;min-height:70vh}.app nav{position:sticky;top:12px;border-radius:18px;padding:6px;margin-bottom:12px}#hero{text-align:left}#hero .lead{margin-left:0}#toast{bottom:28px}.tiles{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.doc{padding:20px 18px 40px}.doc h1{font-size:40px}.doc .sheet{border-radius:28px;padding:4px 20px 28px;min-height:0}.doc h2{margin-top:30px}.doc table{border-collapse:collapse;width:100%;font-size:15px}.doc th{white-space:nowrap}.doc th,.doc td{border-bottom:1px solid var(--line);padding:10px 8px 10px 0;text-align:left;vertical-align:top}.doc ul,.doc ol{padding-left:20px}.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.nv{border:2px solid var(--ink);border-radius:20px;padding:16px 16px 4px;margin-top:22px}.nv h3{margin:0}.nv ol{list-style:none;padding:0;margin:6px 0 0}.nv li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 0;border-top:1px solid var(--line)}.nv li div{min-width:0;flex:1}.nv li b{display:block;font-size:17px;overflow-wrap:anywhere}.nv small{display:block;color:var(--sub)}.nv li>button{flex:none;padding:8px 12px;font-size:15px}.nv .maps a{min-height:34px}.nv h3:not(:first-child){margin-top:18px}
+
+.food .vb{white-space:nowrap}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.lb{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:13px;background:var(--c);color:var(--t);font-size:14px;font-weight:700;line-height:1;flex:none;position:relative}.lb.w{padding:0 9px;font-size:13px}.lbs{display:flex;flex-wrap:wrap;gap:4px}
+.lines{display:flex;flex-wrap:wrap;gap:4px 2px;margin-top:14px}.lines button{background:none;min-height:44px;min-width:44px;padding:4px;border-radius:22px;display:grid;place-items:center}.lines .lb{min-width:34px;height:34px;border-radius:17px;font-size:17px}.lines .lb.w{padding:0 11px;font-size:14px}.lines button[aria-pressed=true]{box-shadow:inset 0 0 0 3px var(--ink)}
+.sts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.sts button{background:var(--card);border:2px solid var(--c);border-radius:23px;font-weight:400;display:flex;align-items:center;gap:7px;padding:6px 14px}.sts button[aria-pressed=true]{background:var(--c);color:var(--t);font-weight:600}.dots{display:flex;gap:3px}.dots i{width:9px;height:9px;border-radius:50%;box-shadow:0 0 0 1.5px var(--card)}
+.mine-st{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--tint);border-radius:18px;padding:12px 16px;margin-top:14px}.mine-st b{display:block;font-size:30px;font-weight:400;line-height:1.2}
+.pickbox{border:2px solid var(--ink);border-radius:18px;margin-top:12px;padding:0 16px}.pickbox summary{display:grid;grid-template-columns:62px minmax(0,1fr) 20px;align-items:center;gap:0 8px;cursor:pointer;padding:12px 0;list-style:none}.pickbox summary::-webkit-details-marker{display:none}.pickbox summary b{font-size:25px;font-weight:400;line-height:1.25}.pickbox summary .note{grid-column:2;margin:0}.pickbox summary::after{content:"";grid-column:3;grid-row:1;width:9px;height:9px;border:solid var(--ink);border-width:0 2.5px 2.5px 0;transform:rotate(45deg);margin:-4px 0 0 4px}.pickbox[open] summary::after{transform:rotate(225deg);margin-top:4px}.pickbox[open]{padding-bottom:12px}.pickbox .opt:last-of-type{border-bottom:0}
+.fold{margin-top:18px}.nv .nm{font-weight:600;color:inherit}
+.trial{background:var(--tint);border-radius:16px;padding:12px 16px;margin:0 0 20px}
