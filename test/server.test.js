@@ -144,3 +144,9 @@ test('AI가 이름 뒤에 붙인 주소는 떼고, 같은 집으로 알아봄', 
   const { checkItems } = await import('../lib/ai.js'), q = { count: 2, cond: [], budget: 0, places: [{ n: '종로3가' }], menus: ['설렁탕'], skip: [] }, it = name => ({ place: '종로3가', name, menu_kind: '설렁탕', checks: [{ what: '가격', result: '맞음', found: '1만 4천 원', url: 'https://a.example.com/1' }] }), go = (n, o) => checkItems({ items: n.map(it) }, new Map([['https://a.example.com/1', 't']]), { ...q, ...o }).items.map(x => x.name);
   assert.deepEqual(go(['이문설농탕 (종로구 견지동, 종각역 인근)', '이문설농탕', '하나로 종로점']), ['이문설농탕', '하나로 종로점']); assert.deepEqual(go(['(주소만)']), []); assert.deepEqual(go(['이문설농탕 (견지동)'], { skip: ['이문설농탕'] }), []);
 });
+test('AI가 두 곳만 찾으면 정부 자료로 채우되, AI가 뺀 곳은 다시 넣지 않음', async () => {
+  const x = setup({ kind: 'ok' }), c = await room(x, 2); for (let i = 1; i <= 2; i++) await x.call(i, 'POST', `rooms/${c}/me`, { d: { 9: 'ok' }, loc: i === 1 ? '혜화' : '사당' }); let offered = [], first;
+  const go = async note => { await x.call(1, 'POST', `rooms/${c}/ai`, { day: 9, time: '19:00' }); await x.s.runJob(...x.jobs.at(-1), async q => { offered = q.best.map(b => b.name); const r = await x.ai(q); r.items = r.items.slice(0, 1).map(i => ({ ...i, name: '가상 ' + x.jobs.length })); r.note = note; return r; }); return (await x.call(1, 'GET', 'rooms/' + c)).foods.filter(f => f.pick); };
+  first = await go(''); assert.equal(first.length, 3); assert.deepEqual(first.map(f => f.src), ['ai', 'gov', 'gov']); assert.ok(first.slice(1).every(f => !offered.includes(f.name) && f.address)); assert.equal(new Set(first.map(f => f.name)).size, 3);
+  const v = await x.call(1, 'POST', `rooms/${c}/final`, { id: first[1].id }); assert.equal(v.st, 200, v.error); assert.equal(v.final.name, first[1].name);
+});
